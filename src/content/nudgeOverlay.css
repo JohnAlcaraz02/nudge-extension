@@ -1,0 +1,81 @@
+:host {
+  all: initial;
+  position: fixed;
+  z-index: 2147483647;
+  pointer-events: none;
+  color-scheme: light;
+}
+
+.nudge-card {
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 24px));
+  padding: 16px;
+  color: #1f2937;
+  background: #ffffff;
+  border: 1px solid #dfe3e8;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgb(15 23 42 / 14%);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  pointer-events: auto;
+}
+
+.nudge-title {
+  margin: 0 0 8px;
+  color: #111827;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+}
+
+.nudge-message {
+  margin: 0;
+  color: #374151;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.nudge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.nudge-button {
+  appearance: none;
+  box-sizing: border-box;
+  min-height: 34px;
+  padding: 7px 11px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  color: #1f2937;
+  background: #ffffff;
+  font: 600 13px/1.2 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  cursor: pointer;
+}
+
+.nudge-button:hover {
+  background: #f3f4f6;
+}
+
+.nudge-button:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.nudge-button-primary {
+  border-color: #1f2937;
+  color: #ffffff;
+  background: #1f2937;
+}
+
+.nudge-button-primary:hover {
+  background: #111827;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nudge-card {
+    scroll-behavior: auto;
+  }
+}

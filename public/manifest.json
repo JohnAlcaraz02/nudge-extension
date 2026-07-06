@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "NUDGE",
+  "version": "0.1.0",
+  "description": "Know How You're Being Manipulated",
+  "permissions": ["activeTab", "storage"],
+  "action": {
+    "default_title": "NUDGE",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "assets/background.js",
+    "type": "module"
+  },
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["assets/contentScript.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
