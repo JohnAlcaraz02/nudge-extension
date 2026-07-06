@@ -199,7 +199,7 @@ The dashboard privacy section allows you to:
 - Disable nudges for the most recently viewed domain
 - Select sensitivity level
 - Set data-retention days
-- Export your local data as JSON
+- Export your local data as a readable text report
 - Delete all local data
 
 Exports are created on-device only after you click **Export my data**.

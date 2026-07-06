@@ -3,6 +3,60 @@ import { exportLocalData } from '../storage/dashboardRepository'
 import { clearAllData } from '../storage/profileRepository'
 import { getSettings, saveSettings } from '../storage/settingsRepository'
 
+function readableLabel(value: string): string {
+  return value
+    .replaceAll('_', ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/^\w/, (letter) => letter.toUpperCase())
+}
+
+function readableValue(value: unknown): string {
+  if (value === null || value === undefined || value === '') return 'Not recorded'
+  if (Array.isArray(value)) return value.length === 0 ? 'None' : value.join(', ')
+  if (typeof value === 'boolean') return value ? 'Yes' : 'No'
+  if (typeof value === 'object') return Object.entries(value as Record<string, unknown>)
+    .map(([key, item]) => `${readableLabel(key)}: ${readableValue(item)}`)
+    .join('; ')
+  return String(value)
+}
+
+function createReadableReport(data: Record<string, unknown>): string {
+  const lines = [
+    'NUDGE — Personal Media Awareness Report',
+    '========================================',
+    `Exported: ${new Date(String(data.exportedAt)).toLocaleString()}`,
+    '',
+    'This report was generated locally in your browser.',
+    '',
+  ]
+
+  for (const [sectionName, sectionValue] of Object.entries(data)) {
+    if (sectionName === 'exportedAt') continue
+    lines.push(readableLabel(sectionName).toUpperCase(), '-'.repeat(40))
+
+    if (Array.isArray(sectionValue)) {
+      if (sectionValue.length === 0) lines.push('No records.')
+      sectionValue.forEach((record, index) => {
+        lines.push(`Record ${index + 1}`)
+        if (typeof record === 'object' && record !== null) {
+          for (const [key, value] of Object.entries(record)) {
+            lines.push(`  ${readableLabel(key)}: ${readableValue(value)}`)
+          }
+        } else lines.push(`  ${readableValue(record)}`)
+        lines.push('')
+      })
+    } else if (typeof sectionValue === 'object' && sectionValue !== null) {
+      for (const [key, value] of Object.entries(sectionValue)) {
+        lines.push(`${readableLabel(key)}: ${readableValue(value)}`)
+      }
+    } else lines.push(readableValue(sectionValue))
+
+    lines.push('')
+  }
+
+  return lines.join('\n')
+}
+
 export function PrivacySettings({ latestDomain, onDataChanged }: { latestDomain: string | null; onDataChanged: () => Promise<void> }) {
   const [enabled, setEnabled] = useState(true)
   const [retention, setRetention] = useState(90)
@@ -17,10 +71,16 @@ export function PrivacySettings({ latestDomain, onDataChanged }: { latestDomain:
   }
 
   const exportData = async () => {
-    const blob = new Blob([JSON.stringify(await exportLocalData(), null, 2)], { type: 'application/json' })
+    const report = createReadableReport(await exportLocalData())
+    const blob = new Blob([report], { type: 'text/plain;charset=utf-8' })
     const url = URL.createObjectURL(blob)
-    const link = document.createElement('a'); link.href = url; link.download = `nudge-export-${new Date().toISOString().slice(0, 10)}.json`; link.click()
-    URL.revokeObjectURL(url)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `nudge-report-${new Date().toISOString().slice(0, 10)}.txt`
+    document.body.append(link)
+    link.click()
+    link.remove()
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
 
   const deleteData = async () => {
