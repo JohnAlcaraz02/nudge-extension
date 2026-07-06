@@ -143,7 +143,7 @@ export async function routeEvent(message: unknown, tabId?: number): Promise<unkn
       })
       await saveShareEvent({
         articleSessionId,
-        platform: 'unknown',
+        platform: message.payload.sharePlatform,
         secondsBeforeHover: Math.max(0, Math.round((now - session.openedAt) / 1000)),
         secondsBeforeClick: null,
         readPercentBeforeShare: session.estimatedReadPercentage,

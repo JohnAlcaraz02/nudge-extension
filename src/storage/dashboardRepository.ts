@@ -1,5 +1,11 @@
-import { db, type NudgeHistoryRecord } from './db'
-import { getSettings } from './settingsRepository'
+import {
+  db,
+  type ArticleSessionRecord,
+  type ContentClassificationRecord,
+  type NudgeHistoryRecord,
+  type ShareEventRecord,
+} from './db'
+import { getSettings, saveSettings } from './settingsRepository'
 
 export interface TopicInsight {
   topic: string
@@ -137,4 +143,131 @@ export async function exportLocalData(): Promise<Record<string, unknown>> {
     nudge_history: nudgeHistory,
     settings,
   }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function recordArray<T>(value: unknown): T[] {
+  return Array.isArray(value) ? (value.filter(isRecord) as T[]) : []
+}
+
+async function storeLocalData(data: unknown): Promise<void> {
+  if (!isRecord(data)) throw new Error('The selected file is not a valid NUDGE data file.')
+
+  const sessions = recordArray<ArticleSessionRecord>(data.article_sessions)
+  const classifications = recordArray<ContentClassificationRecord>(
+    data.content_classifications,
+  )
+  const shares = recordArray<ShareEventRecord>(data.share_events)
+  const nudges = recordArray<NudgeHistoryRecord>(data.nudge_history)
+
+  if (sessions.length + classifications.length + shares.length + nudges.length === 0) {
+    throw new Error('The selected file contains no NUDGE records.')
+  }
+
+  await db.transaction(
+    'rw',
+    [db.article_sessions, db.content_classifications, db.share_events, db.nudge_history],
+    async () => {
+      await db.article_sessions.bulkPut(sessions)
+      await db.content_classifications.bulkPut(
+        classifications.map(({ id: _id, ...record }) => record),
+      )
+      await db.share_events.bulkPut(shares.map(({ id: _id, ...record }) => record))
+      await db.nudge_history.bulkPut(nudges.map(({ id: _id, ...record }) => record))
+    },
+  )
+
+  if (isRecord(data.settings)) {
+    const { id: _id, ...settings } = data.settings
+    await saveSettings(settings)
+  }
+}
+
+export function createSampleData(now = Date.now()): Record<string, unknown> {
+  const day = 24 * 60 * 60 * 1000
+  const seed = `sample-${now}`
+  const session = (
+    suffix: string,
+    topic: string,
+    readPercent: number,
+    age: number,
+  ): ArticleSessionRecord => ({
+    id: `${seed}-${suffix}`,
+    url: `https://example.local/nudge-sample/${suffix}`,
+    domain: 'example.local',
+    title: `Sample ${topic} article`,
+    topic,
+    openedAt: now - age,
+    closedAt: now - age + 120000,
+    activeReadingSeconds: Math.round(readPercent * 1.2),
+    maxScrollDepthPercent: Math.min(100, readPercent + 15),
+    estimatedReadPercent: readPercent,
+    wordCount: 900,
+    createdAt: now - age,
+  })
+  const sessions = [
+    session('health-1', 'health', 12, 2 * 60 * 60 * 1000),
+    session('health-2', 'health', 18, day * 2),
+    session('health-3', 'health', 25, day * 3),
+    session('politics-1', 'politics', 58, day * 4),
+    session('finance-1', 'finance', 72, day * 5),
+  ]
+  const frameScores = [
+    { fear: 78, outrage: 12, urgency: 44, frame: 'fear' },
+    { fear: 66, outrage: 0, urgency: 52, frame: 'fear' },
+    { fear: 71, outrage: 18, urgency: 35, frame: 'fear' },
+    { fear: 20, outrage: 74, urgency: 22, frame: 'outrage' },
+    { fear: 8, outrage: 0, urgency: 30, frame: 'urgency' },
+  ]
+  const classifications: ContentClassificationRecord[] = sessions.map((item, index) => ({
+    articleSessionId: item.id,
+    fearScore: frameScores[index].fear,
+    outrageScore: frameScores[index].outrage,
+    urgencyScore: frameScores[index].urgency,
+    authorityScore: index < 3 ? 38 : 12,
+    scarcityScore: index === 4 ? 45 : 0,
+    usVsThemScore: index === 3 ? 55 : 0,
+    clickbaitScore: index < 3 ? 42 : 20,
+    dominantFrame: frameScores[index].frame,
+    confidenceScore: 82,
+    createdAt: item.createdAt + 1000,
+  }))
+  const shareSeconds = [5, 7, 6, 42, 68]
+  const shares: ShareEventRecord[] = sessions.map((item, index) => ({
+    articleSessionId: item.id,
+    platform: index % 2 === 0 ? 'facebook' : 'x',
+    secondsBeforeHover: shareSeconds[index],
+    secondsBeforeClick: null,
+    readPercentBeforeShare: item.estimatedReadPercent,
+    wasNudgeShown: index < 4,
+    wasNudgeDismissed: index === 1,
+    createdAt: item.createdAt + shareSeconds[index] * 1000,
+  }))
+  const nudgeHistory: NudgeHistoryRecord[] = sessions.slice(0, 4).map((item, index) => ({
+    articleSessionId: item.id,
+    decisionId: `${item.openedAt}-${item.openedAt + 5000}`,
+    nudgeType: 'share-risk',
+    nudgeMessage:
+      index < 3
+        ? 'You’ve shared similar health content quickly before. Want to finish the article first?'
+        : 'This article uses outrage framing. Want a moment to reflect before sharing?',
+    riskScore: index < 3 ? 78 - index * 4 : 64,
+    userAction: index === 1 ? 'dismissed' : index === 2 ? 'accepted' : 'pending',
+    createdAt: item.createdAt + 6000,
+  }))
+
+  return {
+    exportedAt: new Date(now).toISOString(),
+    article_sessions: sessions,
+    content_classifications: classifications,
+    share_events: shares,
+    nudge_history: nudgeHistory,
+  }
+}
+
+export async function loadSampleData(): Promise<void> {
+  await storeLocalData(createSampleData())
 }

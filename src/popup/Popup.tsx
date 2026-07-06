@@ -64,11 +64,6 @@ export function Popup() {
   }, [])
 
   useEffect(() => {
-    if (!debugMode) {
-      setTabStatus(null)
-      return
-    }
-
     const readStatus = () => {
       chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
         if (tab?.id === undefined) return
@@ -78,8 +73,10 @@ export function Popup() {
       })
     }
     readStatus()
-    const interval = window.setInterval(readStatus, 2000)
-    return () => window.clearInterval(interval)
+    if (debugMode) {
+      const interval = window.setInterval(readStatus, 2000)
+      return () => window.clearInterval(interval)
+    }
   }, [debugMode])
 
   const openDashboard = () => {
@@ -149,6 +146,14 @@ export function Popup() {
           <dd>{isLoading ? 'Loading…' : readableLabel(summary.topSensitiveTopic)}</dd>
         </div>
       </dl>
+
+      <div className={`page-status ${tabStatus?.isArticle ? 'page-status-active' : ''}`}>
+        <span className="page-status-dot" aria-hidden="true" />
+        <div>
+          <strong>{tabStatus?.isArticle ? 'Article detected' : 'No article detected'}</strong>
+          <span>{tabStatus?.domain || 'Open an individual article and refresh the page.'}</span>
+        </div>
+      </div>
 
       <div className="nudge-setting">
         <div>

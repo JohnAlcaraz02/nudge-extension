@@ -99,8 +99,11 @@ NUDGE looks for possible share controls using:
 - Text such as `share`, `post`, `send`, `tweet`, or `repost`
 - An `aria-label` containing `share`
 - Links associated with Facebook, X/Twitter, WhatsApp, or Messenger sharing
+- Keyboard focus on a recognized share control
 
 When you hover over a detected share control, NUDGE records a **share attempt**. This means you considered using a share control; it does not mean that a post was published.
+
+The popup always shows whether the current tab was recognized as an article, making detection problems visible without enabling Debug mode.
 
 A **fast-share attempt** is currently a share-control hover within 30 seconds of opening the article.
 
@@ -200,9 +203,13 @@ The dashboard privacy section allows you to:
 - Select sensitivity level
 - Set data-retention days
 - Export your local data as a readable text report
+- Load sample data to preview dashboard insights
 - Delete all local data
 
-Exports are created on-device only after you click **Export my data**.
+Exports are created on-device only after you click **Export readable report**.
+
+Use **Load sample data** if you want to preview the dashboard before collecting your own activity. The sample records use `example.local` URLs and are clearly separated from real browsing data.
+
 
 ## 13. Use debug mode
 

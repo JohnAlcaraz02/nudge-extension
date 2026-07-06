@@ -27,9 +27,11 @@ export interface ArticleSession {
   isActive: boolean
 }
 
+export type SharePlatform = 'facebook' | 'x' | 'whatsapp' | 'messenger' | 'generic'
+
 export interface ShareHoveredMessage {
   type: 'SHARE_HOVERED'
-  payload: ArticleSession
+  payload: ArticleSession & { sharePlatform: SharePlatform }
 }
 
 export interface ReadingUpdate {

@@ -79,6 +79,8 @@ button { cursor: pointer; }
 .switch[aria-checked="true"] { background: #b45c4f; }
 .switch[aria-checked="true"] span { transform: translateX(18px); }
 .setting-actions { display: flex; justify-content: flex-end; gap: 8px; padding: 16px 18px; border-top: 1px solid #eceeeb; background: #fafbf9; }
+.data-actions { flex-wrap: wrap; }
+.data-message { margin: 0; padding: 0 18px 16px; color: #53615a; background: #fafbf9; font-size: 11px; text-align: right; }
 .secondary-button, .danger-button { padding: 8px 11px; border: 1px solid #d2d6d2; border-radius: 7px; background: #fff; font-size: 11px; font-weight: 650; }
 .danger-button { border-color: #e5c6c1; color: #984f45; background: #fff9f8; }
 .secondary-button:disabled { cursor: default; opacity: .5; }

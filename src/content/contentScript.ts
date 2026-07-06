@@ -4,6 +4,7 @@ import type {
   BackgroundResponse,
   DebugTabStatus,
   ReadingUpdate,
+  SharePlatform,
   ShareHoveredMessage,
 } from '../shared/types'
 import { showNudgeOverlay, type NudgeOverlayAction } from './nudgeOverlay'
@@ -11,6 +12,7 @@ import { showNudgeOverlay, type NudgeOverlayAction } from './nudgeOverlay'
 // Keep the local Chrome declaration narrow until @types/chrome is available.
 declare const chrome: {
   runtime: {
+    id?: string
     lastError?: { message?: string }
     sendMessage(
       message: BackgroundMessage,
@@ -41,6 +43,27 @@ const SHARE_HREF_PATTERNS = [
 ]
 let debugMode = false
 let currentSessionSnapshot: (() => ArticleSession) | null = null
+
+/** Old content scripts survive an extension reload until their tab refreshes. */
+function safeSendMessage(
+  message: BackgroundMessage,
+  callback?: (response?: BackgroundResponse) => void,
+): void {
+  try {
+    if (!chrome.runtime.id) {
+      callback?.()
+      return
+    }
+    chrome.runtime.sendMessage(message, (response) => {
+      if (chrome.runtime.lastError) callback?.()
+      else callback?.(response)
+    })
+  } catch {
+    // The extension was reloaded or removed. The stale script becomes inert
+    // until the user refreshes this tab and Chrome injects the new version.
+    callback?.()
+  }
+}
 
 function debugLog(label: string, value?: unknown): void {
   if (!debugMode) return
@@ -133,6 +156,17 @@ function isShareControl(element: Element): boolean {
   )
 }
 
+function detectSharePlatform(element: Element): SharePlatform {
+  const href = element instanceof HTMLAnchorElement ? element.href.toLowerCase() : ''
+  const label = `${normalizeText(element.textContent)} ${normalizeText(element.getAttribute('aria-label'))}`.toLowerCase()
+
+  if (href.includes('facebook.com/sharer') || label.includes('facebook')) return 'facebook'
+  if (href.includes('twitter.com/intent') || href.includes('x.com') || /\b(tweet|repost)\b/.test(label)) return 'x'
+  if (href.includes('whatsapp') || label.includes('whatsapp')) return 'whatsapp'
+  if (href.includes('messenger') || label.includes('messenger')) return 'messenger'
+  return 'generic'
+}
+
 function initializeArticleTracking(articleText: string): void {
   const openedAt = Date.now()
   const estimatedWordCount = countWords(articleText)
@@ -201,15 +235,13 @@ function initializeArticleTracking(articleText: string): void {
       estimatedReadPercentage: snapshot.estimatedReadPercentage,
       isActive: snapshot.isActive,
     }
-    chrome.runtime.sendMessage(
+    safeSendMessage(
       { type: 'READING_UPDATED', payload },
-      () => void chrome.runtime.lastError,
     )
   }
 
-  chrome.runtime.sendMessage(
+  safeSendMessage(
     { type: 'ARTICLE_DETECTED', payload: createSessionSnapshot() },
-    () => void chrome.runtime.lastError,
   )
 
   const handleScroll = () => {
@@ -221,8 +253,7 @@ function initializeArticleTracking(articleText: string): void {
     }
   }
 
-  const handlePossibleShareHover = (event: PointerEvent) => {
-    const target = event.target
+  const handlePossibleShareIntent = (target: EventTarget | null) => {
     if (!(target instanceof Element)) return
 
     const control = target.closest('button, a, [role="button"]')
@@ -235,13 +266,16 @@ function initializeArticleTracking(articleText: string): void {
     })
     const message: ShareHoveredMessage = {
       type: 'SHARE_HOVERED',
-      payload: createSessionSnapshot(),
+      payload: {
+        ...createSessionSnapshot(),
+        sharePlatform: detectSharePlatform(control),
+      },
     }
 
     // This message stays inside the extension. Reading lastError in the
     // callback prevents a noisy console error if the extension is reloaded.
-    chrome.runtime.sendMessage(message, (response) => {
-      if (chrome.runtime.lastError || !response?.ok || !response.decision) return
+    safeSendMessage(message, (response) => {
+      if (!response?.ok || !response.decision) return
       const decision = response.decision
       debugLog('risk score result', {
         riskScore: decision.riskScore,
@@ -259,7 +293,7 @@ function initializeArticleTracking(articleText: string): void {
             url: message.payload.url,
           },
         }
-        chrome.runtime.sendMessage(interaction, () => void chrome.runtime.lastError)
+        safeSendMessage(interaction)
       })
     })
   }
@@ -269,7 +303,8 @@ function initializeArticleTracking(articleText: string): void {
   window.addEventListener('blur', updateActiveState)
   document.addEventListener('visibilitychange', updateActiveState)
   document.addEventListener('scroll', handleScroll, { passive: true })
-  document.addEventListener('pointerover', handlePossibleShareHover)
+  document.addEventListener('pointerover', (event) => handlePossibleShareIntent(event.target))
+  document.addEventListener('focusin', (event) => handlePossibleShareIntent(event.target))
   window.addEventListener('pagehide', sendReadingUpdate)
   window.setInterval(sendReadingUpdate, 15000)
   window.setInterval(() => {
@@ -310,7 +345,7 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 })
 
 const debugModeRequest: BackgroundMessage = { type: 'GET_DEBUG_MODE', payload: {} }
-chrome.runtime.sendMessage(debugModeRequest, (response) => {
+safeSendMessage(debugModeRequest, (response) => {
   debugMode = response?.debugMode === true
   initialize()
 })
