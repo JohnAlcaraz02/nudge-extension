@@ -1,32 +1,285 @@
-# React + TypeScript + Vite
+# NUDGE
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+**Know How You're Being Manipulated**
 
-Currently, two official plugins are available:
+NUDGE is a local-first Chrome extension that helps you reflect before sharing emotionally framed content. It observes reading behavior, analyzes article language with local rules, and may show a small, dismissible reminder near a share button.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+NUDGE does not determine whether an article is true or false. It never blocks sharing, and it does not send article text or browsing activity to a server.
 
-## React Compiler
+## 1. Install the project
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+Requirements:
 
-## Expanding the Oxlint configuration
+- Node.js 20 or newer
+- npm
+- Google Chrome
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+Install dependencies:
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```sh
+npm install
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## 2. Build the extension
+
+Run:
+
+```sh
+npm run build
+```
+
+The production extension is generated in `dist/`.
+
+Run these checks after making changes:
+
+```sh
+npm run lint
+npm run build
+```
+
+## 3. Load NUDGE in Chrome
+
+1. Open `chrome://extensions`.
+2. Enable **Developer mode** in the upper-right corner.
+3. Click **Load unpacked**.
+4. Select this project's `dist/` folder.
+5. Pin NUDGE from Chrome's Extensions menu if you want quick access to the popup.
+
+After rebuilding the project:
+
+1. Return to `chrome://extensions`.
+2. Click the reload button on the NUDGE extension card.
+3. Refresh any article tabs that were already open.
+
+Content scripts are injected when a matching page loads. Reloading the extension alone does not update a content script already running in an existing tab.
+
+## 4. Test article detection
+
+Open an individual article on an `http` or `https` website. Use an actual article page, not a homepage, search page, category page, or article directory.
+
+NUDGE considers several local signals:
+
+- Article or main-content markup
+- Article metadata
+- Presence of a headline
+- Amount of paragraph text
+
+When a page is probably an article, NUDGE extracts the following in memory:
+
+- URL and domain
+- Page title and headline
+- Article text
+- Estimated word count
+
+The full article text is used only for local classification. It is not saved to IndexedDB and is not sent to a server.
+
+## 5. Understand reading tracking
+
+For a detected article, the content script tracks:
+
+1. When the article was opened.
+2. How many seconds the tab is visible and focused.
+3. The maximum scroll depth reached.
+4. An estimated read percentage based on both reading time and scroll depth.
+
+Reading progress is sent to the background service worker periodically and stored locally. If the tab is hidden or the window loses focus, active reading time stops increasing.
+
+Open the popup after visiting an article to see today's summary:
+
+- Articles viewed
+- Average read depth
+- Fast-share attempts
+- Most common emotional frame
+- Top sensitive topic
+
+## 6. Understand share attempts
+
+NUDGE looks for possible share controls using:
+
+- Text such as `share`, `post`, `send`, `tweet`, or `repost`
+- An `aria-label` containing `share`
+- Links associated with Facebook, X/Twitter, WhatsApp, or Messenger sharing
+
+When you hover over a detected share control, NUDGE records a **share attempt**. This means you considered using a share control; it does not mean that a post was published.
+
+A **fast-share attempt** is currently a share-control hover within 30 seconds of opening the article.
+
+On hover, the content script sends the current article session to the extension's background service worker. This is internal Chrome extension messaging, not a network request.
+
+## 7. Understand local classification
+
+The background service worker analyzes the headline and article text with local keyword and phrase dictionaries.
+
+Emotional framing categories include:
+
+- Fear
+- Outrage
+- Urgency
+- Authority
+- Scarcity
+- Us-versus-them framing
+- Clickbait
+
+Headline matches have more weight than body-text matches. Each category receives a score from 0 to 100, along with a dominant frame and confidence score.
+
+NUDGE also classifies sensitive topics such as politics, health, finance, conflict, and identity. These classifications are behavioral context, not factual judgments about the article.
+
+## 8. Understand the personal risk score
+
+The personal risk score combines:
+
+- 25% emotional manipulation score
+- 25% low reading-depth score
+- 20% fast-sharing score
+- 15% topic-vulnerability score
+- 10% repeated-pattern score
+- 5% time-of-day risk score
+
+The output includes:
+
+- A score from 0 to 100
+- A low, medium, or high risk level
+- Whether to show a nudge
+- A reflective message based on locally recorded behavior
+
+The selected sensitivity setting changes the nudge threshold:
+
+- **Low sensitivity:** 70
+- **Medium sensitivity:** 55
+- **High sensitivity:** 40
+
+NUDGE never says an article is fake, never tells you that you are wrong, and never prevents sharing.
+
+## 9. Use the nudge overlay
+
+If the calculated score reaches the selected threshold, a small card appears near the hovered share control.
+
+The card provides two choices:
+
+- **Finish article first:** closes the card, records acceptance, and scrolls slightly back into the article.
+- **Share anyway:** closes the card and records dismissal. It does not block or automatically activate the website's share button.
+
+The overlay uses Shadow DOM so its styles remain isolated from the website. It also closes when the page scrolls, the window resizes, or you press `Escape`.
+
+## 10. Use the popup
+
+Click the NUDGE toolbar icon to open the popup.
+
+From the popup you can:
+
+- Review today's activity
+- Turn nudges on or off
+- Enable development debug mode
+- Open the full dashboard
+
+Turning nudges off suppresses the overlay. Local reading and share-attempt analysis can still be recorded for your dashboard.
+
+## 11. Use the dashboard
+
+Click **Open Dashboard** in the popup.
+
+The dashboard contains:
+
+1. Overview
+2. My Vulnerability Fingerprint
+3. Topic Sensitivity
+4. Emotional Triggers
+5. Reading Depth
+6. Sharing Speed
+7. Nudge History
+8. Privacy Settings
+
+Dashboard insights become more useful after you have read several detected articles and hovered over share controls.
+
+## 12. Manage privacy settings
+
+The dashboard privacy section allows you to:
+
+- Pause NUDGE
+- Disable nudges for the most recently viewed domain
+- Select sensitivity level
+- Set data-retention days
+- Export your local data as JSON
+- Delete all local data
+
+Exports are created on-device only after you click **Export my data**.
+
+## 13. Use debug mode
+
+Enable **Debug mode** from the popup while developing.
+
+The popup displays current-tab status, including:
+
+- Whether an article was detected
+- Active reading seconds
+- Scroll depth
+- Estimated read percentage
+
+The article page's DevTools console also logs:
+
+- Article detection
+- Reading seconds
+- Scroll depth
+- Share-control detection
+- Risk-score results
+
+Debug mode is off by default. To inspect the article console, open DevTools on the article tab, not on the popup.
+
+## 14. How data moves through NUDGE
+
+```text
+Article page
+  → content script detects and measures the article
+  → typed Chrome runtime message
+  → background service worker classifies and scores locally
+  → Dexie stores sanitized events in IndexedDB
+  → popup and dashboard read local summaries
+  → optional Shadow DOM nudge appears on the article page
+```
+
+Settings are stored in `chrome.storage.local`. Event history and derived classifications are stored in IndexedDB through Dexie. Raw article text is not persisted.
+
+## 15. Troubleshooting
+
+### The popup still shows zero articles
+
+- Confirm you opened an individual article rather than an article directory.
+- Run `npm run build`.
+- Reload NUDGE from `chrome://extensions`.
+- Refresh the article tab.
+- Enable Debug mode and look for `article detected` in the article's DevTools console.
+
+### No share attempt appears
+
+- Confirm the page was detected as an article.
+- Hover over a visible share control.
+- Check Debug mode for `share button detected`.
+- Some websites use custom controls that do not expose recognizable text, labels, or links.
+
+### No nudge appears
+
+- Confirm **Nudges** is on.
+- Confirm the domain is not ignored.
+- A detected share attempt does not always require a nudge; the risk score must reach the selected threshold.
+- Use Debug mode to inspect the risk score result.
+
+### The dashboard has limited insights
+
+The dashboard only uses locally recorded activity. Read several individual articles and interact with share controls to build a useful history.
+
+## Project structure
+
+```text
+public/
+  manifest.json
+  icons/
+src/
+  background/   # MV3 service worker and message routing
+  content/      # Article tracking and nudge overlay
+  dashboard/    # React dashboard
+  nlp/          # Local dictionaries and classifiers
+  popup/        # React popup
+  profile/      # Personal behavior profile and risk scoring
+  shared/       # Shared TypeScript contracts
+  storage/      # Dexie and settings repositories
+```
