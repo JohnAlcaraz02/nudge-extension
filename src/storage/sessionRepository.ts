@@ -8,9 +8,9 @@ import {
 } from './db'
 
 export function createArticleSessionId(
-  session: Pick<ArticleSession, 'openedAt' | 'url'>,
+  session: Pick<ArticleSession, 'id'>,
 ): string {
-  return `${session.openedAt}:${session.url}`
+  return session.id
 }
 
 /** Convert a content-script snapshot without retaining raw article text. */
@@ -20,9 +20,7 @@ export function toArticleSessionRecord(
 ): ArticleSessionRecord {
   return {
     id: createArticleSessionId(session),
-    url: session.url,
     domain: session.domain,
-    title: session.title,
     topic,
     openedAt: session.openedAt,
     closedAt: session.isActive ? null : Date.now(),
@@ -74,14 +72,29 @@ export async function recordNudgeOutcome(
   articleSessionId: string,
   decisionId: string,
   userAction: 'accepted' | 'dismissed',
+  occurredAt: number,
 ): Promise<void> {
-  await db.transaction('rw', [db.nudge_history, db.share_events], async () => {
+  await db.transaction('rw', [db.article_sessions, db.nudge_history, db.share_events], async () => {
     const nudge = await db.nudge_history
       .where('articleSessionId')
       .equals(articleSessionId)
       .filter((item) => item.decisionId === decisionId)
       .last()
-    if (nudge?.id !== undefined) await db.nudge_history.update(nudge.id, { userAction })
+    const session = await db.article_sessions.get(articleSessionId)
+    if (nudge?.id !== undefined) {
+      await db.nudge_history.update(nudge.id, {
+        userAction,
+        ...(userAction === 'accepted'
+          ? {
+              acceptedAt: occurredAt,
+              baselineReadPercent: session?.estimatedReadPercent ?? null,
+              baselineReadingSeconds: session?.activeReadingSeconds ?? null,
+              followUpReadPercent: session?.estimatedReadPercent ?? null,
+              followUpReadingSeconds: session?.activeReadingSeconds ?? null,
+            }
+          : {}),
+      })
+    }
 
     const share = await db.share_events
       .where('articleSessionId')
@@ -91,6 +104,32 @@ export async function recordNudgeOutcome(
       await db.share_events.update(share.id, { wasNudgeDismissed: true })
     }
   })
+}
+
+export async function updateAcceptedNudgeOutcome(
+  articleSessionId: string,
+  readPercent: number,
+  readingSeconds: number,
+): Promise<void> {
+  const acceptedNudges = await db.nudge_history
+    .where('articleSessionId')
+    .equals(articleSessionId)
+    .filter((item) => item.userAction === 'accepted')
+    .toArray()
+
+  await Promise.all(
+    acceptedNudges
+      .filter((item) => item.id !== undefined)
+      .map((item) =>
+        db.nudge_history.update(item.id as number, {
+          followUpReadPercent: Math.max(item.followUpReadPercent ?? 0, readPercent),
+          followUpReadingSeconds: Math.max(
+            item.followUpReadingSeconds ?? 0,
+            readingSeconds,
+          ),
+        }),
+      ),
+  )
 }
 
 export async function getRecentSessions(limit = 20): Promise<ArticleSessionRecord[]> {

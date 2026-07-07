@@ -2,9 +2,7 @@ import Dexie, { type EntityTable } from 'dexie'
 
 export interface ArticleSessionRecord {
   id: string
-  url: string
   domain: string
-  title: string
   topic: string
   openedAt: number
   closedAt: number | null
@@ -50,6 +48,11 @@ export interface NudgeHistoryRecord {
   nudgeMessage: string
   riskScore: number
   userAction: 'pending' | 'accepted' | 'dismissed' | 'ignored'
+  acceptedAt: number | null
+  baselineReadPercent: number | null
+  baselineReadingSeconds: number | null
+  followUpReadPercent: number | null
+  followUpReadingSeconds: number | null
   createdAt: number
 }
 
@@ -86,6 +89,34 @@ class NudgeDatabase extends Dexie {
         '++id, articleSessionId, decisionId, nudgeType, userAction, createdAt',
       settings: '&id',
     })
+    this.version(3)
+      .stores({
+        article_sessions: '&id, domain, topic, openedAt, createdAt',
+        content_classifications: '++id, articleSessionId, dominantFrame, createdAt',
+        share_events: '++id, articleSessionId, platform, createdAt',
+        nudge_history:
+          '++id, articleSessionId, decisionId, nudgeType, userAction, createdAt',
+        settings: '&id',
+      })
+      .upgrade(async (transaction) => {
+        await transaction
+          .table('article_sessions')
+          .toCollection()
+          .modify((session: Record<string, unknown>) => {
+            delete session.url
+            delete session.title
+          })
+        await transaction
+          .table('nudge_history')
+          .toCollection()
+          .modify((nudge: Record<string, unknown>) => {
+            nudge.acceptedAt = null
+            nudge.baselineReadPercent = null
+            nudge.baselineReadingSeconds = null
+            nudge.followUpReadPercent = null
+            nudge.followUpReadingSeconds = null
+          })
+      })
   }
 }
 

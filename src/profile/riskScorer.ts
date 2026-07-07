@@ -1,4 +1,7 @@
-import type { EmotionalClassification } from '../shared/types'
+import type {
+  EmotionalClassification,
+  RiskContribution,
+} from '../shared/types'
 import { generateNudgeMessage } from './insightGenerator'
 import type { UserBehaviorProfile } from './profileBuilder'
 
@@ -18,6 +21,7 @@ export interface PersonalRiskResult {
   riskLevel: RiskLevel
   shouldNudge: boolean
   nudgeMessage: string
+  reasons: RiskContribution[]
 }
 
 function clamp(value: number): number {
@@ -69,5 +73,50 @@ export function scorePersonalRisk(input: PersonalRiskInput): PersonalRiskResult 
     estimatedReadPercent: input.estimatedReadPercent,
   })
 
-  return { riskScore, riskLevel, shouldNudge, nudgeMessage }
+  const allReasons: RiskContribution[] = [
+    {
+      signal: 'emotional-framing',
+      label: 'Emotional framing',
+      contribution: Math.round(emotionalManipulationScore * 0.25),
+      detail:
+        input.articleClassification.dominantFrame === 'neutral'
+          ? 'No strong emotional frame detected'
+          : `${input.articleClassification.dominantFrame.replace('us-vs-them', 'Us-versus-them')} framing detected`,
+    },
+    {
+      signal: 'reading-depth',
+      label: 'Reading depth',
+      contribution: Math.round(lowReadingDepthScore * 0.25),
+      detail: `${Math.round(input.estimatedReadPercent)}% read at share intent`,
+    },
+    {
+      signal: 'share-speed',
+      label: 'Decision speed',
+      contribution: Math.round(sharingSpeedScore * 0.2),
+      detail: `Share intent after ${Math.round(input.activeReadingSeconds)} seconds of active reading`,
+    },
+    {
+      signal: 'topic-pattern',
+      label: 'Topic pattern',
+      contribution: Math.round(topicVulnerabilityScore * 0.15),
+      detail: `${input.topic} sensitivity based on local history`,
+    },
+    {
+      signal: 'repeated-pattern',
+      label: 'Repeated pattern',
+      contribution: Math.round(repeatedPatternScore * 0.1),
+      detail: 'Similar local reading and sharing behavior',
+    },
+    {
+      signal: 'time-of-day',
+      label: 'Time pattern',
+      contribution: Math.round(timeOfDayRiskScore * 0.05),
+      detail: 'Time-of-day pattern from local activity',
+    },
+  ]
+  const reasons = allReasons
+    .filter((reason) => reason.contribution > 0)
+    .sort((left, right) => right.contribution - left.contribution)
+
+  return { riskScore, riskLevel, shouldNudge, nudgeMessage, reasons }
 }

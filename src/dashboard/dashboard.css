@@ -17,6 +17,15 @@ button { cursor: pointer; }
 .page-header p { margin: 0 0 6px; color: #788088; font-size: 10px; font-weight: 700; letter-spacing: .14em; }
 .page-header h1 { margin: 0; font-size: clamp(26px, 4vw, 40px); letter-spacing: -.035em; }
 .local-badge { padding: 7px 10px; border: 1px solid #d4ddd5; border-radius: 999px; color: #44614b; background: #f4faf5; font-size: 11px; font-weight: 700; }
+.demo-experience { display: grid; grid-template-columns: 1.6fr 1fr; align-items: center; gap: 30px; margin: 24px 0 4px; padding: 24px; border-radius: 14px; color: #f8fbf8; background: #203d31; box-shadow: 0 12px 30px rgb(25 45 35 / 12%); }
+.demo-experience span { font-size: 9px; font-weight: 800; letter-spacing: .16em; opacity: .7; }
+.demo-experience h2 { max-width: 650px; margin: 7px 0 12px; font-size: 21px; line-height: 1.25; letter-spacing: -.02em; }
+.demo-experience ol { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; padding-left: 18px; color: #dce9e1; font-size: 11px; }
+.demo-action { display: grid; justify-items: stretch; gap: 8px; }
+.demo-action button { padding: 10px 14px; border: 1px solid #fff; border-radius: 8px; color: #203d31; background: #fff; font-size: 12px; font-weight: 750; }
+.demo-action button:disabled { cursor: wait; opacity: .7; }
+.demo-active { color: #dff2e5; font-size: 10px; text-align: center; }
+.demo-action small { color: #cadbd1; font-size: 9px; line-height: 1.4; text-align: center; }
 .dashboard-section { scroll-margin-top: 22px; padding: 34px 0; border-bottom: 1px solid #dddedb; }
 .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 30px; margin-bottom: 18px; }
 .section-heading > div { display: flex; align-items: baseline; gap: 10px; }
@@ -28,6 +37,14 @@ button { cursor: pointer; }
 .metric-card { padding: 16px; }
 .metric-card > span { display: block; min-height: 30px; color: #747c84; font-size: 11px; }
 .metric-card > strong { display: block; margin-top: 8px; font-size: 27px; letter-spacing: -.04em; }
+.impact-card { display: grid; grid-template-columns: 1.2fr 1fr; align-items: center; gap: 30px; margin-top: 10px; padding: 20px; border: 1px solid #d9e2dc; border-radius: 12px; background: #f6faf7; }
+.impact-card > div > span { color: #5c7666; font-size: 9px; font-weight: 800; letter-spacing: .13em; }
+.impact-card > div > strong { display: block; margin-top: 5px; font-size: 18px; }
+.impact-card p { margin: 5px 0 0; color: #68756d; font-size: 10px; line-height: 1.45; }
+.impact-card dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
+.impact-card dl div { padding: 10px; border-radius: 8px; background: #fff; }
+.impact-card dt { min-height: 26px; color: #748078; font-size: 9px; }
+.impact-card dd { margin: 4px 0 0; color: #284636; font-size: 18px; font-weight: 800; }
 .fingerprint-card { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 34px; padding: 28px; }
 .fingerprint-ring { display: grid; width: 150px; height: 150px; place-content: center; border: 15px solid #e4e7e2; border-top-color: #2e4c3d; border-radius: 50%; text-align: center; }
 .fingerprint-ring span { color: #1d242c; font-size: 30px; font-weight: 800; }
@@ -60,7 +77,9 @@ button { cursor: pointer; }
 .history-list article { display: flex; justify-content: space-between; gap: 24px; padding: 15px 18px; }
 .history-list article + article { border-top: 1px solid #eceeeb; }
 .history-list strong { font-size: 12px; text-transform: capitalize; }
+.demo-pill { display: inline-block; margin-left: 7px; padding: 2px 5px; border-radius: 999px; color: #496052; background: #e6efe9; font-size: 8px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .history-list p { margin: 4px 0 0; color: #747c84; font-size: 11px; }
+.outcome-note { display: block; margin-top: 5px; color: #3f684e; font-size: 9px; font-weight: 650; }
 .history-meta { display: flex; align-items: center; gap: 10px; }
 .history-meta time { color: #8b9298; font-size: 10px; }
 .action-pill { padding: 4px 7px; border-radius: 999px; color: #596169; background: #eef0ed; font-size: 9px; font-weight: 700; text-transform: uppercase; }
@@ -85,6 +104,6 @@ button { cursor: pointer; }
 .danger-button { border-color: #e5c6c1; color: #984f45; background: #fff9f8; }
 .secondary-button:disabled { cursor: default; opacity: .5; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #245e9b; outline-offset: 2px; }
-@media (max-width: 900px) { .dashboard-sidebar { position: static; width: auto; border-right: 0; border-bottom: 1px solid #dedfdc; } .dashboard-sidebar nav { display: flex; overflow-x: auto; margin-top: 20px; } .dashboard-sidebar > p { display: none; } .dashboard-main { margin-left: 0; padding: 30px 22px 60px; } .metric-grid { grid-template-columns: repeat(2, 1fr); } }
-@media (max-width: 620px) { .page-header, .section-heading { align-items: flex-start; flex-direction: column; } .section-heading > p { text-align: left; } .metric-grid, .trigger-layout, .two-column-cards { grid-template-columns: 1fr; } .fingerprint-card { grid-template-columns: 1fr; } .trigger-grid { grid-template-columns: repeat(2, 1fr); } .bar-row { grid-template-columns: 130px 1fr 40px; } }
+@media (max-width: 900px) { .dashboard-sidebar { position: static; width: auto; border-right: 0; border-bottom: 1px solid #dedfdc; } .dashboard-sidebar nav { display: flex; overflow-x: auto; margin-top: 20px; } .dashboard-sidebar > p { display: none; } .dashboard-main { margin-left: 0; padding: 30px 22px 60px; } .metric-grid { grid-template-columns: repeat(2, 1fr); } .demo-experience { grid-template-columns: 1fr; } }
+@media (max-width: 620px) { .page-header, .section-heading { align-items: flex-start; flex-direction: column; } .section-heading > p { text-align: left; } .metric-grid, .trigger-layout, .two-column-cards, .impact-card { grid-template-columns: 1fr; } .fingerprint-card { grid-template-columns: 1fr; } .trigger-grid { grid-template-columns: repeat(2, 1fr); } .bar-row { grid-template-columns: 130px 1fr 40px; } .impact-card dl { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .switch span { transition: none; } }

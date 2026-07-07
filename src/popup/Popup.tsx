@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { DASHBOARD_PATH, EXTENSION_NAME } from '../shared/constants'
-import type { DebugTabStatus } from '../shared/types'
+import type { DebugTabStatus, ManipulationLensStatus } from '../shared/types'
 import {
   getTodayPopupSummary,
   type TodayPopupSummary,
@@ -18,7 +18,7 @@ declare const chrome: {
     sendMessage(
       tabId: number,
       message: unknown,
-      callback?: (response?: DebugTabStatus) => void,
+      callback?: (response?: DebugTabStatus | ManipulationLensStatus) => void,
     ): void
   }
 }
@@ -43,6 +43,8 @@ export function Popup() {
   const [nudgesEnabled, setNudgesEnabled] = useState(true)
   const [debugMode, setDebugMode] = useState(false)
   const [tabStatus, setTabStatus] = useState<DebugTabStatus | null>(null)
+  const [lensStatus, setLensStatus] = useState<ManipulationLensStatus | null>(null)
+  const [lensMessage, setLensMessage] = useState('')
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -68,7 +70,14 @@ export function Popup() {
       chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
         if (tab?.id === undefined) return
         chrome.tabs.sendMessage(tab.id, { type: 'GET_DEBUG_STATUS' }, (status) => {
-          if (!chrome.runtime.lastError && status) setTabStatus(status)
+          if (!chrome.runtime.lastError && status && 'isArticle' in status) {
+            setTabStatus(status)
+          }
+        })
+        chrome.tabs.sendMessage(tab.id, { type: 'GET_MANIPULATION_LENS_STATUS' }, (status) => {
+          if (!chrome.runtime.lastError && status && 'available' in status) {
+            setLensStatus(status)
+          }
         })
       })
     }
@@ -111,6 +120,26 @@ export function Popup() {
     }
   }
 
+  const toggleLens = () => {
+    chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+      if (tab?.id === undefined) return
+      chrome.tabs.sendMessage(tab.id, { type: 'TOGGLE_MANIPULATION_LENS' }, (status) => {
+        if (chrome.runtime.lastError || !status || !('available' in status)) {
+          setLensMessage('Refresh the article and try again.')
+          return
+        }
+        setLensStatus(status)
+        setLensMessage(
+          status.enabled
+            ? `${status.totalMatches} framing signal${status.totalMatches === 1 ? '' : 's'} highlighted.`
+            : status.available
+              ? 'No matching framing phrases were found.'
+              : 'Open a detected article first.',
+        )
+      })
+    })
+  }
+
   return (
     <main className="popup-shell" aria-busy={isLoading}>
       <header className="popup-header">
@@ -131,7 +160,7 @@ export function Popup() {
           <strong>{isLoading ? '—' : `${summary.averageReadDepth}%`}</strong>
         </article>
         <article className="stat-card">
-          <span>Fast-share attempts</span>
+          <span>Fast share intents</span>
           <strong>{isLoading ? '—' : summary.fastShareAttempts}</strong>
         </article>
       </section>
@@ -154,6 +183,23 @@ export function Popup() {
           <span>{tabStatus?.domain || 'Open an individual article and refresh the page.'}</span>
         </div>
       </div>
+
+      <section className="lens-card" aria-label="Manipulation Lens">
+        <div>
+          <strong>Manipulation Lens</strong>
+          <span>Reveal emotional framing directly in the article.</span>
+        </div>
+        <button
+          type="button"
+          className="lens-button"
+          disabled={!tabStatus?.isArticle || !lensStatus?.available}
+          aria-pressed={lensStatus?.enabled === true}
+          onClick={toggleLens}
+        >
+          {lensStatus?.enabled ? 'Turn off lens' : 'Reveal framing'}
+        </button>
+        {lensMessage && <p role="status">{lensMessage}</p>}
+      </section>
 
       <div className="nudge-setting">
         <div>

@@ -138,6 +138,57 @@ button {
   display: block;
 }
 
+.lens-card {
+  margin: 4px 0 14px;
+  padding: 12px;
+  border: 1px solid #dce3de;
+  border-radius: 10px;
+  background: #f5faf6;
+}
+
+.lens-card > div {
+  display: grid;
+  gap: 2px;
+}
+
+.lens-card strong {
+  font-size: 12px;
+}
+
+.lens-card span,
+.lens-card p {
+  color: #68756d;
+  font-size: 10px;
+  line-height: 1.4;
+}
+
+.lens-card p {
+  margin: 8px 0 0;
+}
+
+.lens-button {
+  width: 100%;
+  margin-top: 10px;
+  padding: 8px 10px;
+  border: 1px solid #315542;
+  border-radius: 8px;
+  color: #fff;
+  background: #315542;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.lens-button[aria-pressed="true"] {
+  color: #315542;
+  background: #fff;
+}
+
+.lens-button:disabled {
+  cursor: default;
+  opacity: .45;
+}
+
 .page-status strong {
   font-size: 11px;
 }
@@ -271,6 +322,7 @@ button {
 }
 
 .toggle:focus-visible,
+.lens-button:focus-visible,
 .dashboard-button:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;

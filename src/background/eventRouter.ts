@@ -11,7 +11,6 @@ import { buildBehaviorProfile } from '../profile/profileBuilder'
 import { scorePersonalRisk } from '../profile/riskScorer'
 import { enforceDataRetention } from '../storage/profileRepository'
 import {
-  createArticleSessionId,
   recordNudgeOutcome,
   saveArticleSession,
   saveClassification,
@@ -19,6 +18,7 @@ import {
   saveShareEvent,
   toArticleSessionRecord,
   updateArticleSession,
+  updateAcceptedNudgeOutcome,
 } from '../storage/sessionRepository'
 import { getSettings } from '../storage/settingsRepository'
 import { tabSessionManager } from './tabSessionManager'
@@ -58,7 +58,7 @@ async function calculateNudgeDecision(
     riskScore: assessment.riskScore,
     riskLevel: assessment.riskLevel,
     nudgeMessage: assessment.nudgeMessage,
-    reasons: assessment.nudgeMessage ? [assessment.nudgeMessage] : [],
+    reasons: assessment.reasons,
     emotionalFramingScore: emotion.score,
     topic: topic.topic,
     topicSensitivityScore: topic.sensitivityScore,
@@ -97,13 +97,18 @@ export async function routeEvent(message: unknown, tabId?: number): Promise<unkn
     }
 
     case 'READING_UPDATED': {
-      const id = createArticleSessionId(message.payload)
+      const id = message.payload.articleSessionId
       await updateArticleSession(id, {
         activeReadingSeconds: message.payload.activeReadingTimeSeconds,
         maxScrollDepthPercent: message.payload.maximumScrollDepthPercentage,
         estimatedReadPercent: message.payload.estimatedReadPercentage,
         closedAt: message.payload.isActive ? null : Date.now(),
       })
+      await updateAcceptedNudgeOutcome(
+        id,
+        message.payload.estimatedReadPercentage,
+        message.payload.activeReadingTimeSeconds,
+      )
       return { ok: true }
     }
 
@@ -159,6 +164,11 @@ export async function routeEvent(message: unknown, tabId?: number): Promise<unkn
           nudgeMessage: decision.nudgeMessage,
           riskScore: decision.riskScore,
           userAction: 'pending',
+          acceptedAt: null,
+          baselineReadPercent: null,
+          baselineReadingSeconds: null,
+          followUpReadPercent: null,
+          followUpReadingSeconds: null,
           createdAt: now,
         })
       }
@@ -168,14 +178,12 @@ export async function routeEvent(message: unknown, tabId?: number): Promise<unkn
     case 'NUDGE_DISMISSED':
     case 'NUDGE_ACCEPTED':
       {
-        const openedAt = Number(message.payload.decisionId.split('-', 1)[0])
-        if (Number.isFinite(openedAt)) {
-          await recordNudgeOutcome(
-            createArticleSessionId({ openedAt, url: message.payload.url }),
-            message.payload.decisionId,
-            message.type === 'NUDGE_ACCEPTED' ? 'accepted' : 'dismissed',
-          )
-        }
+        await recordNudgeOutcome(
+          message.payload.articleSessionId,
+          message.payload.decisionId,
+          message.type === 'NUDGE_ACCEPTED' ? 'accepted' : 'dismissed',
+          message.payload.occurredAt,
+        )
       }
       return { ok: true }
   }

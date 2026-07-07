@@ -35,6 +35,53 @@
   line-height: 1.45;
 }
 
+.nudge-explanation {
+  margin-top: 11px;
+  padding-top: 10px;
+  border-top: 1px solid #edf0ee;
+}
+
+.nudge-explanation summary {
+  color: #52606b;
+  font: 650 12px/1.3 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.nudge-explanation summary:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.nudge-reasons {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.nudge-reasons div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.nudge-reasons strong,
+.nudge-reasons span {
+  font: 650 11px/1.3 system-ui, sans-serif;
+}
+
+.nudge-reasons span {
+  color: #365944;
+}
+
+.nudge-reasons small {
+  display: block;
+  margin-top: 1px;
+  color: #69747c;
+  font: 10px/1.35 system-ui, sans-serif;
+}
+
 .nudge-actions {
   display: flex;
   flex-wrap: wrap;

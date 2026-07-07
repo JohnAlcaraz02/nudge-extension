@@ -88,11 +88,11 @@ Open the popup after visiting an article to see today's summary:
 
 - Articles viewed
 - Average read depth
-- Fast-share attempts
+- Fast share intents
 - Most common emotional frame
 - Top sensitive topic
 
-## 6. Understand share attempts
+## 6. Understand share intent
 
 NUDGE looks for possible share controls using:
 
@@ -101,11 +101,11 @@ NUDGE looks for possible share controls using:
 - Links associated with Facebook, X/Twitter, WhatsApp, or Messenger sharing
 - Keyboard focus on a recognized share control
 
-When you hover over a detected share control, NUDGE records a **share attempt**. This means you considered using a share control; it does not mean that a post was published.
+When you hover over a detected share control, NUDGE records **share intent**. This means you considered using a share control; it does not mean that a post was published.
 
 The popup always shows whether the current tab was recognized as an article, making detection problems visible without enabling Debug mode.
 
-A **fast-share attempt** is currently a share-control hover within 30 seconds of opening the article.
+A **fast share intent** is currently a share-control hover within 30 seconds of opening the article.
 
 On hover, the content script sends the current article session to the extension's background service worker. This is internal Chrome extension messaging, not a network request.
 
@@ -157,12 +157,16 @@ NUDGE never says an article is fake, never tells you that you are wrong, and nev
 
 If the calculated score reaches the selected threshold, a small card appears near the hovered share control.
 
+The card includes an expandable **Why am I seeing this?** explanation. It shows the largest weighted contributions from reading depth, decision speed, emotional framing, topic patterns, repeated patterns, and time of day.
+
 The card provides two choices:
 
 - **Finish article first:** closes the card, records acceptance, and scrolls slightly back into the article.
 - **Share anyway:** closes the card and records dismissal. It does not block or automatically activate the website's share button.
 
 The overlay uses Shadow DOM so its styles remain isolated from the website. It also closes when the page scrolls, the window resizes, or you press `Escape`.
+
+If you choose **Finish article first**, later local reading updates measure whether reading time or depth increased. The dashboard reports aggregate continued-reading outcomes without claiming that a nudge caused a change.
 
 ## 10. Use the popup
 
@@ -174,8 +178,11 @@ From the popup you can:
 - Turn nudges on or off
 - Enable development debug mode
 - Open the full dashboard
+- Turn on the Manipulation Lens for the current article
 
-Turning nudges off suppresses the overlay. Local reading and share-attempt analysis can still be recorded for your dashboard.
+The **Manipulation Lens** highlights locally matched fear, outrage, urgency, authority, scarcity, divisive, and clickbait phrases directly in the article. It is user-initiated, reversible, capped at 200 highlights, and describes framing signals rather than making a truth judgment.
+
+Turning nudges off suppresses the overlay. Local reading and share-intent analysis can still be recorded for your dashboard.
 
 ## 11. Use the dashboard
 
@@ -208,7 +215,9 @@ The dashboard privacy section allows you to:
 
 Exports are created on-device only after you click **Export readable report**.
 
-Use **Load sample data** if you want to preview the dashboard before collecting your own activity. The sample records use `example.local` URLs and are clearly separated from real browsing data.
+Use **Load guided demo** if you want to preview the complete dashboard story before collecting your own activity. Demo records use fixed `demo:` identifiers and the `demo.local` domain, are visibly labeled, and can be refreshed without duplicating them.
+
+Persisted article-session records contain a random session identifier, domain, topic, timestamps, reading measurements, and word count. Full URLs, page titles, headlines, and article text are not persisted. Schema version 3 removes URLs and titles from records created by earlier versions.
 
 
 ## 13. Use debug mode
@@ -256,7 +265,7 @@ Settings are stored in `chrome.storage.local`. Event history and derived classif
 - Refresh the article tab.
 - Enable Debug mode and look for `article detected` in the article's DevTools console.
 
-### No share attempt appears
+### No share intent appears
 
 - Confirm the page was detected as an article.
 - Hover over a visible share control.
@@ -267,7 +276,7 @@ Settings are stored in `chrome.storage.local`. Event history and derived classif
 
 - Confirm **Nudges** is on.
 - Confirm the domain is not ignored.
-- A detected share attempt does not always require a nudge; the risk score must reach the selected threshold.
+- Detected share intent does not always require a nudge; the risk score must reach the selected threshold.
 - Use Debug mode to inspect the risk score result.
 
 ### The dashboard has limited insights

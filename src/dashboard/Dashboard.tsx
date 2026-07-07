@@ -1,5 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { getDashboardData, type DashboardData } from '../storage/dashboardRepository'
+import {
+  getDashboardData,
+  loadSampleData,
+  type DashboardData,
+} from '../storage/dashboardRepository'
+import { DemoExperience } from './DemoExperience'
 import { EmotionalTriggers } from './EmotionalTriggers'
 import { Fingerprint } from './Fingerprint'
 import { NudgeHistory } from './NudgeHistory'
@@ -17,6 +22,11 @@ const EMPTY_DATA: DashboardData = {
   fastestSharingPeriod: 'not enough data yet',
   latestDomain: null,
   weeklyFearPercentage: 0,
+  acceptedNudges: 0,
+  successfulNudges: 0,
+  additionalReadingSeconds: 0,
+  averageReadDepthGain: 0,
+  hasDemoData: false,
   topics: [],
   emotions: [],
   nudgeHistory: [],
@@ -36,6 +46,7 @@ const NAV_ITEMS = [
 export function Dashboard() {
   const [data, setData] = useState(EMPTY_DATA)
   const [loading, setLoading] = useState(true)
+  const [demoLoading, setDemoLoading] = useState(false)
 
   const refresh = useCallback(async () => {
     setData(await getDashboardData())
@@ -45,6 +56,17 @@ export function Dashboard() {
   useEffect(() => {
     void refresh()
   }, [refresh])
+
+  const launchDemo = async () => {
+    setDemoLoading(true)
+    try {
+      await loadSampleData()
+      await refresh()
+      document.querySelector('#overview')?.scrollIntoView({ behavior: 'smooth' })
+    } finally {
+      setDemoLoading(false)
+    }
+  }
 
   return (
     <div className="dashboard-shell">
@@ -64,6 +86,7 @@ export function Dashboard() {
           <div><p>PERSONAL MEDIA AWARENESS</p><h1>Your NUDGE Dashboard</h1></div>
           <span className="local-badge">Local data only</span>
         </header>
+        <DemoExperience active={data.hasDemoData} loading={demoLoading} onLaunch={launchDemo} />
         <Overview data={data} loading={loading} />
         <Fingerprint data={data} />
         <Topics topics={data.topics} />

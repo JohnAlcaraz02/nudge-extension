@@ -30,6 +30,11 @@ export interface DashboardData {
   fastestSharingPeriod: string
   latestDomain: string | null
   weeklyFearPercentage: number
+  acceptedNudges: number
+  successfulNudges: number
+  additionalReadingSeconds: number
+  averageReadDepthGain: number
+  hasDemoData: boolean
   topics: TopicInsight[]
   emotions: EmotionalInsight[]
   nudgeHistory: NudgeHistoryRecord[]
@@ -97,6 +102,17 @@ export async function getDashboardData(): Promise<DashboardData> {
   const fastestShare = [...shares].sort(
     (left, right) => left.secondsBeforeHover - right.secondsBeforeHover,
   )[0]
+  const acceptedNudges = nudges.filter((nudge) => nudge.userAction === 'accepted')
+  const outcomeGains = acceptedNudges.map((nudge) => ({
+    seconds: Math.max(
+      0,
+      (nudge.followUpReadingSeconds ?? 0) - (nudge.baselineReadingSeconds ?? 0),
+    ),
+    readPercent: Math.max(
+      0,
+      (nudge.followUpReadPercent ?? 0) - (nudge.baselineReadPercent ?? 0),
+    ),
+  }))
 
   return {
     totalArticles: sessions.length,
@@ -109,11 +125,23 @@ export async function getDashboardData(): Promise<DashboardData> {
     fastestSharingPeriod: fastestShare
       ? periodForHour(new Date(fastestShare.createdAt).getHours())
       : 'not enough data yet',
-    latestDomain: sessions[0]?.domain ?? null,
+    latestDomain:
+      sessions.find((session) => !session.id.startsWith('demo:'))?.domain ?? null,
     weeklyFearPercentage:
       weeklyClassifications.length === 0
         ? 0
         : Math.round((fearCount / weeklyClassifications.length) * 100),
+    acceptedNudges: acceptedNudges.length,
+    successfulNudges: outcomeGains.filter(
+      (gain) => gain.seconds >= 15 || gain.readPercent >= 5,
+    ).length,
+    additionalReadingSeconds: Math.round(
+      outcomeGains.reduce((total, gain) => total + gain.seconds, 0),
+    ),
+    averageReadDepthGain: Math.round(
+      average(outcomeGains.map((gain) => gain.readPercent)) ?? 0,
+    ),
+    hasDemoData: sessions.some((session) => session.id.startsWith('demo:')),
     topics: Array.from(topicMap, ([topic, values]) => ({
       topic,
       articles: values.articles,
@@ -188,17 +216,14 @@ async function storeLocalData(data: unknown): Promise<void> {
 
 export function createSampleData(now = Date.now()): Record<string, unknown> {
   const day = 24 * 60 * 60 * 1000
-  const seed = `sample-${now}`
   const session = (
     suffix: string,
     topic: string,
     readPercent: number,
     age: number,
   ): ArticleSessionRecord => ({
-    id: `${seed}-${suffix}`,
-    url: `https://example.local/nudge-sample/${suffix}`,
-    domain: 'example.local',
-    title: `Sample ${topic} article`,
+    id: `demo:${suffix}`,
+    domain: 'demo.local',
     topic,
     openedAt: now - age,
     closedAt: now - age + 120000,
@@ -246,18 +271,36 @@ export function createSampleData(now = Date.now()): Record<string, unknown> {
     wasNudgeDismissed: index === 1,
     createdAt: item.createdAt + shareSeconds[index] * 1000,
   }))
-  const nudgeHistory: NudgeHistoryRecord[] = sessions.slice(0, 4).map((item, index) => ({
-    articleSessionId: item.id,
-    decisionId: `${item.openedAt}-${item.openedAt + 5000}`,
-    nudgeType: 'share-risk',
-    nudgeMessage:
-      index < 3
-        ? 'You’ve shared similar health content quickly before. Want to finish the article first?'
-        : 'This article uses outrage framing. Want a moment to reflect before sharing?',
-    riskScore: index < 3 ? 78 - index * 4 : 64,
-    userAction: index === 1 ? 'dismissed' : index === 2 ? 'accepted' : 'pending',
-    createdAt: item.createdAt + 6000,
-  }))
+  const nudgeHistory: NudgeHistoryRecord[] = sessions.slice(0, 4).map((item, index) => {
+    const userAction = index === 0 || index === 2
+      ? 'accepted'
+      : index === 1
+        ? 'dismissed'
+        : 'pending'
+    const baselineReadPercent = userAction === 'accepted' ? item.estimatedReadPercent : null
+    const baselineReadingSeconds = userAction === 'accepted'
+      ? item.activeReadingSeconds
+      : null
+    return {
+      articleSessionId: item.id,
+      decisionId: `${item.openedAt}-${item.openedAt + 5000}`,
+      nudgeType: 'share-risk',
+      nudgeMessage:
+        index < 3
+          ? 'You’ve shared similar health content quickly before. Want to finish the article first?'
+          : 'This article uses outrage framing. Want a moment to reflect before sharing?',
+      riskScore: index < 3 ? 78 - index * 4 : 64,
+      userAction,
+      acceptedAt: userAction === 'accepted' ? item.createdAt + 7000 : null,
+      baselineReadPercent,
+      baselineReadingSeconds,
+      followUpReadPercent:
+        baselineReadPercent === null ? null : Math.min(100, baselineReadPercent + 32),
+      followUpReadingSeconds:
+        baselineReadingSeconds === null ? null : baselineReadingSeconds + 58,
+      createdAt: item.createdAt + 6000,
+    }
+  })
 
   return {
     exportedAt: new Date(now).toISOString(),
@@ -269,5 +312,23 @@ export function createSampleData(now = Date.now()): Record<string, unknown> {
 }
 
 export async function loadSampleData(): Promise<void> {
+  const demoSessionIds = (await db.article_sessions.toArray())
+    .filter((session) => session.id.startsWith('demo:'))
+    .map((session) => session.id)
+  if (demoSessionIds.length > 0) {
+    const demoIds = new Set(demoSessionIds)
+    await db.transaction(
+      'rw',
+      [db.article_sessions, db.content_classifications, db.share_events, db.nudge_history],
+      async () => {
+        await Promise.all([
+          db.article_sessions.bulkDelete(demoSessionIds),
+          db.content_classifications.filter((item) => demoIds.has(item.articleSessionId)).delete(),
+          db.share_events.filter((item) => demoIds.has(item.articleSessionId)).delete(),
+          db.nudge_history.filter((item) => demoIds.has(item.articleSessionId)).delete(),
+        ])
+      },
+    )
+  }
   await storeLocalData(createSampleData())
 }

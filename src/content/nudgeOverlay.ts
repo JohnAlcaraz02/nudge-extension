@@ -1,4 +1,5 @@
 import overlayStyles from './nudgeOverlay.css?inline'
+import type { NudgeDecision } from '../shared/types'
 
 export type NudgeOverlayAction = 'accepted' | 'dismissed'
 
@@ -33,7 +34,7 @@ export function closeNudgeOverlay(): void {
 /** Render a small, non-modal card without changing or covering the share control. */
 export function showNudgeOverlay(
   anchor: Element,
-  message: string,
+  decision: NudgeDecision,
   onAction: (action: NudgeOverlayAction) => void,
 ): void {
   closeNudgeOverlay()
@@ -45,6 +46,9 @@ export function showNudgeOverlay(
   const title = document.createElement('h2')
   const body = document.createElement('p')
   const actions = document.createElement('div')
+  const explanation = document.createElement('details')
+  const explanationSummary = document.createElement('summary')
+  const reasonList = document.createElement('ul')
   const finishButton = document.createElement('button')
   const shareButton = document.createElement('button')
 
@@ -55,7 +59,24 @@ export function showNudgeOverlay(
   title.className = 'nudge-title'
   title.textContent = 'NUDGE'
   body.className = 'nudge-message'
-  body.textContent = message
+  body.textContent = decision.nudgeMessage
+  explanation.className = 'nudge-explanation'
+  explanationSummary.textContent = `Why am I seeing this? · ${decision.riskScore}/100`
+  reasonList.className = 'nudge-reasons'
+  for (const reason of decision.reasons.slice(0, 3)) {
+    const item = document.createElement('li')
+    const row = document.createElement('div')
+    const label = document.createElement('strong')
+    const score = document.createElement('span')
+    const detail = document.createElement('small')
+    label.textContent = reason.label
+    score.textContent = `+${reason.contribution}`
+    detail.textContent = reason.detail
+    row.append(label, score)
+    item.append(row, detail)
+    reasonList.append(item)
+  }
+  explanation.append(explanationSummary, reasonList)
   actions.className = 'nudge-actions'
 
   finishButton.type = 'button'
@@ -76,7 +97,7 @@ export function showNudgeOverlay(
   })
 
   actions.append(finishButton, shareButton)
-  card.append(title, body, actions)
+  card.append(title, body, explanation, actions)
   shadow.append(style, card)
   document.documentElement.append(host)
   activeOverlay = host

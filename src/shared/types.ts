@@ -14,6 +14,7 @@ export interface ReadingSignal {
 }
 
 export interface ArticleSession {
+  id: string
   url: string
   domain: string
   title: string
@@ -35,8 +36,7 @@ export interface ShareHoveredMessage {
 }
 
 export interface ReadingUpdate {
-  url: string
-  openedAt: number
+  articleSessionId: string
   activeReadingTimeSeconds: number
   maximumScrollDepthPercentage: number
   estimatedReadPercentage: number
@@ -70,16 +70,43 @@ export interface NudgeDecision {
   riskScore: number
   riskLevel: 'low' | 'medium' | 'high'
   nudgeMessage: string
-  reasons: string[]
+  reasons: RiskContribution[]
   emotionalFramingScore: number
   topic: string
   topicSensitivityScore: number
 }
 
+export type RiskSignal =
+  | 'emotional-framing'
+  | 'reading-depth'
+  | 'share-speed'
+  | 'topic-pattern'
+  | 'repeated-pattern'
+  | 'time-of-day'
+
+export interface RiskContribution {
+  signal: RiskSignal
+  label: string
+  contribution: number
+  detail: string
+}
+
 export interface NudgeInteraction {
   decisionId: string
   occurredAt: number
-  url: string
+  articleSessionId: string
+}
+
+export interface ManipulationLensMatch {
+  category: string
+  count: number
+}
+
+export interface ManipulationLensStatus {
+  available: boolean
+  enabled: boolean
+  totalMatches: number
+  matches: ManipulationLensMatch[]
 }
 
 export type BackgroundMessage =

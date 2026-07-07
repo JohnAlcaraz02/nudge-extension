@@ -3,11 +3,21 @@ import type {
   BackgroundMessage,
   BackgroundResponse,
   DebugTabStatus,
+  ManipulationLensStatus,
   ReadingUpdate,
   SharePlatform,
   ShareHoveredMessage,
 } from '../shared/types'
 import { showNudgeOverlay, type NudgeOverlayAction } from './nudgeOverlay'
+import {
+  findArticleContentRoot,
+  normalizedText,
+  paragraphText,
+} from './articleDom'
+import {
+  getManipulationLensStatus,
+  toggleManipulationLens,
+} from './manipulationLens'
 
 // Keep the local Chrome declaration narrow until @types/chrome is available.
 declare const chrome: {
@@ -23,7 +33,7 @@ declare const chrome: {
         callback: (
           message: unknown,
           sender: unknown,
-          sendResponse: (response: DebugTabStatus) => void,
+          sendResponse: (response: DebugTabStatus | ManipulationLensStatus) => void,
         ) => void,
       ): void
     }
@@ -73,7 +83,7 @@ function debugLog(label: string, value?: unknown): void {
 
 /** Normalize visible page text before measuring or sending it internally. */
 function normalizeText(value: string | null | undefined): string {
-  return value?.replace(/\s+/g, ' ').trim() ?? ''
+  return normalizedText(value)
 }
 
 function countWords(text: string): number {
@@ -85,26 +95,9 @@ function countWords(text: string): number {
  * of cloning a potentially huge document tree.
  */
 function extractArticleText(): string {
-  const source =
-    document.querySelector<HTMLElement>('article') ??
-    document.querySelector<HTMLElement>('main') ??
-    document.body
-
+  const source = findArticleContentRoot()
   if (!source) return ''
-
-  // Paragraph text avoids most menus and metadata. Fall back to the container
-  // for article layouts that do not use paragraph elements.
-  const paragraphs = Array.from(source.querySelectorAll('p'))
-    .filter(
-      (paragraph) =>
-        !paragraph.closest(
-          'nav, aside, footer, form, [role="navigation"], [aria-hidden="true"]',
-        ),
-    )
-    .map((paragraph) => normalizeText(paragraph.textContent))
-    .filter(Boolean)
-
-  return normalizeText(paragraphs.length > 0 ? paragraphs.join(' ') : source.textContent)
+  return paragraphText(source)
 }
 
 function getMetaContent(selector: string): string {
@@ -113,10 +106,15 @@ function getMetaContent(selector: string): string {
 
 /** Use multiple weak signals because publisher markup varies substantially. */
 function isProbablyArticle(articleText: string): boolean {
-  const hasArticleElement = document.querySelector('article') !== null
+  const contentRoot = findArticleContentRoot()
+  const hasArticleElement = contentRoot?.matches('article') === true
+  const hasArticleSchema = Array.from(
+    document.querySelectorAll<HTMLScriptElement>('script[type="application/ld+json"]'),
+  ).some((script) => /"@type"\s*:\s*"(?:News)?Article"/i.test(script.textContent ?? ''))
   const declaresArticle =
     getMetaContent('meta[property="og:type"]').toLowerCase() === 'article' ||
-    document.querySelector('[itemtype*="schema.org/Article"]') !== null
+    document.querySelector('[itemtype*="schema.org/Article"]') !== null ||
+    hasArticleSchema
   const hasHeadline = document.querySelector('h1') !== null
   const wordCount = countWords(articleText)
 
@@ -168,6 +166,7 @@ function detectSharePlatform(element: Element): SharePlatform {
 }
 
 function initializeArticleTracking(articleText: string): void {
+  const articleSessionId = crypto.randomUUID()
   const openedAt = Date.now()
   const estimatedWordCount = countWords(articleText)
   let maximumScrollDepth = calculateScrollDepth()
@@ -201,6 +200,7 @@ function initializeArticleTracking(articleText: string): void {
     const timeBasedProgress = (activeReadingTimeSeconds / estimatedReadingSeconds) * 100
 
     return {
+      id: articleSessionId,
       url: window.location.href,
       domain: window.location.hostname,
       title: normalizeText(document.title),
@@ -221,15 +221,13 @@ function initializeArticleTracking(articleText: string): void {
   currentSessionSnapshot = createSessionSnapshot
   debugLog('article detected', {
     domain: window.location.hostname,
-    title: normalizeText(document.title),
     wordCount: estimatedWordCount,
   })
 
   const sendReadingUpdate = () => {
     const snapshot = createSessionSnapshot()
     const payload: ReadingUpdate = {
-      url: snapshot.url,
-      openedAt: snapshot.openedAt,
+      articleSessionId: snapshot.id,
       activeReadingTimeSeconds: snapshot.activeReadingTimeSeconds,
       maximumScrollDepthPercentage: snapshot.maximumScrollDepthPercentage,
       estimatedReadPercentage: snapshot.estimatedReadPercentage,
@@ -284,13 +282,13 @@ function initializeArticleTracking(articleText: string): void {
       })
       if (!decision.shouldNudge) return
 
-      showNudgeOverlay(control, decision.nudgeMessage, (action: NudgeOverlayAction) => {
+      showNudgeOverlay(control, decision, (action: NudgeOverlayAction) => {
         const interaction: BackgroundMessage = {
           type: action === 'accepted' ? 'NUDGE_ACCEPTED' : 'NUDGE_DISMISSED',
           payload: {
             decisionId: decision.decisionId,
             occurredAt: Date.now(),
-            url: message.payload.url,
+            articleSessionId: message.payload.id,
           },
         }
         safeSendMessage(interaction)
@@ -341,11 +339,17 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
         estimatedReadPercent: snapshot?.estimatedReadPercentage ?? 0,
       })
     }
+    if (message.type === 'GET_MANIPULATION_LENS_STATUS') {
+      sendResponse(getManipulationLensStatus())
+    }
+    if (message.type === 'TOGGLE_MANIPULATION_LENS') {
+      sendResponse(toggleManipulationLens())
+    }
   }
 })
 
 const debugModeRequest: BackgroundMessage = { type: 'GET_DEBUG_MODE', payload: {} }
+initialize()
 safeSendMessage(debugModeRequest, (response) => {
   debugMode = response?.debugMode === true
-  initialize()
 })
