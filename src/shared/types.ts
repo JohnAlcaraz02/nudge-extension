@@ -72,6 +72,7 @@ export interface NudgeDecision {
   nudgeMessage: string
   reasons: RiskContribution[]
   emotionalFramingScore: number
+  dominantFrame: string
   topic: string
   topicSensitivityScore: number
 }
@@ -83,6 +84,7 @@ export type RiskSignal =
   | 'topic-pattern'
   | 'repeated-pattern'
   | 'time-of-day'
+  | 'local-calibration'
 
 export interface RiskContribution {
   signal: RiskSignal
@@ -129,6 +131,7 @@ export interface RiskScenario {
 }
 
 export interface CurrentPageAnalysis {
+  articleSessionId: string
   analyzedAt: number
   riskScore: number
   riskLevel: 'low' | 'medium' | 'high'
@@ -143,6 +146,21 @@ export interface CurrentPageAnalysis {
   framingScores: FramingScore[]
   evidence: FramingEvidence[]
   scenarios: RiskScenario[]
+  feedbackRating: FeedbackRating | null
+  calibrationAdjustment: number
+  calibrationFeedbackCount: number
+}
+
+export type FeedbackRating = 'helpful' | 'not-relevant'
+export type FeedbackContext = 'article-lab' | 'nudge'
+
+export interface AnalysisFeedback {
+  articleSessionId: string
+  context: FeedbackContext
+  topic: string
+  frame: string
+  rating: FeedbackRating
+  occurredAt: number
 }
 
 export type BackgroundMessage =
@@ -152,6 +170,7 @@ export type BackgroundMessage =
   | { type: 'NUDGE_DISMISSED'; payload: NudgeInteraction }
   | { type: 'NUDGE_ACCEPTED'; payload: NudgeInteraction }
   | { type: 'ANALYZE_CURRENT_PAGE'; payload: ArticleSession }
+  | { type: 'RECORD_ANALYSIS_FEEDBACK'; payload: AnalysisFeedback }
   | { type: 'GET_DEBUG_MODE'; payload: Record<string, never> }
 
 export interface BackgroundResponse {

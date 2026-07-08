@@ -2,6 +2,7 @@ import {
   db,
   type ArticleSessionRecord,
   type ContentClassificationRecord,
+  type FeedbackEventRecord,
   type NudgeHistoryRecord,
   type ShareEventRecord,
 } from './db'
@@ -38,6 +39,9 @@ export interface DashboardData {
   topics: TopicInsight[]
   emotions: EmotionalInsight[]
   nudgeHistory: NudgeHistoryRecord[]
+  feedbackRatings: number
+  helpfulFeedback: number
+  notRelevantFeedback: number
 }
 
 function average(values: number[]): number | null {
@@ -53,11 +57,12 @@ function periodForHour(hour: number): string {
 }
 
 export async function getDashboardData(): Promise<DashboardData> {
-  const [sessions, classifications, shares, nudges] = await Promise.all([
+  const [sessions, classifications, shares, nudges, feedback] = await Promise.all([
     db.article_sessions.orderBy('openedAt').reverse().toArray(),
     db.content_classifications.toArray(),
     db.share_events.toArray(),
     db.nudge_history.orderBy('createdAt').reverse().limit(50).toArray(),
+    db.feedback_events.orderBy('createdAt').reverse().toArray(),
   ])
   const sessionsById = new Map(sessions.map((session) => [session.id, session]))
   const topicMap = new Map<string, { articles: number; shareSeconds: number[] }>()
@@ -150,16 +155,20 @@ export async function getDashboardData(): Promise<DashboardData> {
     })).sort((left, right) => right.articles - left.articles),
     emotions: emotions.sort((left, right) => right.percentage - left.percentage),
     nudgeHistory: nudges,
+    feedbackRatings: feedback.length,
+    helpfulFeedback: feedback.filter((item) => item.rating === 'helpful').length,
+    notRelevantFeedback: feedback.filter((item) => item.rating === 'not-relevant').length,
   }
 }
 
 export async function exportLocalData(): Promise<Record<string, unknown>> {
-  const [articleSessions, contentClassifications, shareEvents, nudgeHistory, settings] =
+  const [articleSessions, contentClassifications, shareEvents, nudgeHistory, feedbackEvents, settings] =
     await Promise.all([
       db.article_sessions.toArray(),
       db.content_classifications.toArray(),
       db.share_events.toArray(),
       db.nudge_history.toArray(),
+      db.feedback_events.toArray(),
       getSettings(),
     ])
 
@@ -169,6 +178,7 @@ export async function exportLocalData(): Promise<Record<string, unknown>> {
     content_classifications: contentClassifications,
     share_events: shareEvents,
     nudge_history: nudgeHistory,
+    feedback_events: feedbackEvents,
     settings,
   }
 }
@@ -190,14 +200,25 @@ async function storeLocalData(data: unknown): Promise<void> {
   )
   const shares = recordArray<ShareEventRecord>(data.share_events)
   const nudges = recordArray<NudgeHistoryRecord>(data.nudge_history)
+  const feedback = recordArray<FeedbackEventRecord>(data.feedback_events)
 
-  if (sessions.length + classifications.length + shares.length + nudges.length === 0) {
+  if (
+    sessions.length + classifications.length + shares.length + nudges.length +
+      feedback.length ===
+    0
+  ) {
     throw new Error('The selected file contains no NUDGE records.')
   }
 
   await db.transaction(
     'rw',
-    [db.article_sessions, db.content_classifications, db.share_events, db.nudge_history],
+    [
+      db.article_sessions,
+      db.content_classifications,
+      db.share_events,
+      db.nudge_history,
+      db.feedback_events,
+    ],
     async () => {
       await db.article_sessions.bulkPut(sessions)
       await db.content_classifications.bulkPut(
@@ -205,6 +226,9 @@ async function storeLocalData(data: unknown): Promise<void> {
       )
       await db.share_events.bulkPut(shares.map(({ id: _id, ...record }) => record))
       await db.nudge_history.bulkPut(nudges.map(({ id: _id, ...record }) => record))
+      await db.feedback_events.bulkPut(
+        feedback.map(({ id: _id, ...record }) => record),
+      )
     },
   )
 

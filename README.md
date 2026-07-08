@@ -57,6 +57,18 @@ NUDGE does not determine whether an article is true or false. It never blocks sh
 - Generates reflective messages from the user's own locally stored patterns.
 - Supports low, medium, and high nudge-sensitivity thresholds.
 
+### Privacy-preserving feedback calibration
+
+- Adds **Helpful** and **Not relevant** controls to the Current Article Lab and share-time nudge.
+- Stores only the random session ID, topic, framing category, context, rating, and timestamp.
+- Updates an existing rating for the same session and context instead of inflating feedback counts.
+- Applies feedback only to later analyses with a matching non-general topic or non-neutral frame.
+- Gives **Not relevant** feedback more conservative influence than **Helpful** feedback.
+- Bounds score adjustment between −15 and +10 points to prevent runaway personalization.
+- Displays calibration as a signed score contribution with the number of relevant ratings.
+- Supports a dedicated calibration reset without deleting reading or nudge history.
+- Includes feedback in retention enforcement, local export, and full-data deletion.
+
 ### Current Article Lab
 
 - Creates an on-demand content nutrition label when the popup opens on a detected article.
@@ -117,6 +129,7 @@ NUDGE does not determine whether an article is true or false. It never blocks sh
 
 - Provides overview metrics for articles, share intents, reading depth, and sharing speed.
 - Reports aggregate nudge-effect outcomes.
+- Reports Helpful and Not relevant calibration totals.
 - Builds a personal vulnerability fingerprint from local behavioral patterns.
 - Compares topic-specific article counts, share counts, and average sharing speed.
 - Shows emotional-trigger frequency and average intensity by category.
@@ -143,7 +156,7 @@ NUDGE does not determine whether an article is true or false. It never blocks sh
 - Allows nudges to be disabled globally or for the most recently viewed domain.
 - Exports a human-readable local report only after an explicit user action.
 - Deletes event history and settings locally on request.
-- Includes IndexedDB schema versions and a migration that removes legacy URL and title fields.
+- Includes IndexedDB schema versions, a migration that removes legacy URL and title fields, and a versioned feedback-event store.
 - Contains no backend, accounts, authentication, synchronization, telemetry, remote fonts, or remote executable code.
 
 ### Accessibility and host-page safety
@@ -300,6 +313,8 @@ The personal risk score combines:
 - 10% repeated-pattern score
 - 5% time-of-day risk score
 
+The weighted formula produces the base score. Relevant local feedback may then apply a transparent adjustment from −15 to +10 points. A **Helpful** rating contributes gradual positive calibration, while **Not relevant** contributes stronger negative calibration to reduce repeated false positives.
+
 The output includes:
 
 - A score from 0 to 100
@@ -391,12 +406,13 @@ The dashboard privacy section allows you to:
 - Export your local data as a readable text report
 - Load sample data to preview dashboard insights
 - Delete all local data
+- Reset feedback calibration without deleting other history
 
 Exports are created on-device only after you click **Export readable report**.
 
 Use **Load guided demo** if you want to preview the complete dashboard story before collecting your own activity. Demo records use fixed `demo:` identifiers and the `demo.local` domain, are visibly labeled, and can be refreshed without duplicating them.
 
-Persisted article-session records contain a random session identifier, domain, topic, timestamps, reading measurements, and word count. Full URLs, page titles, headlines, and article text are not persisted. Schema version 3 removes URLs and titles from records created by earlier versions.
+Persisted article-session records contain a random session identifier, domain, topic, timestamps, reading measurements, and word count. Feedback records contain the random session identifier, topic, frame, context, rating, and timestamp. Full URLs, page titles, headlines, and article text are not persisted. Schema version 3 removes URLs and titles from records created by earlier versions; schema version 4 adds the local feedback store.
 
 
 ## 13. Use debug mode

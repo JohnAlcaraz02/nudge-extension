@@ -1,4 +1,4 @@
-import type { CurrentPageAnalysis } from '../shared/types'
+import type { CurrentPageAnalysis, FeedbackRating } from '../shared/types'
 
 function label(value: string): string {
   return value
@@ -11,11 +11,15 @@ export function CurrentArticleLab({
   loading,
   error,
   onRefresh,
+  onFeedback,
+  feedbackSaving,
 }: {
   analysis: CurrentPageAnalysis | null
   loading: boolean
   error: string
   onRefresh: () => void
+  onFeedback: (rating: FeedbackRating) => void
+  feedbackSaving: boolean
 }) {
   if (loading && !analysis) {
     return <section className="article-lab article-lab-loading">Analyzing locally…</section>
@@ -50,6 +54,38 @@ export function CurrentArticleLab({
         </div>
       </div>
 
+      <div className="feedback-control">
+        <div>
+          <strong>Does this analysis feel relevant?</strong>
+          <span>Feedback calibrates similar topics and framing only on this device.</span>
+        </div>
+        <div>
+          <button
+            type="button"
+            className={analysis.feedbackRating === 'helpful' ? 'feedback-selected' : ''}
+            aria-pressed={analysis.feedbackRating === 'helpful'}
+            disabled={feedbackSaving}
+            onClick={() => onFeedback('helpful')}
+          >
+            Helpful
+          </button>
+          <button
+            type="button"
+            className={analysis.feedbackRating === 'not-relevant' ? 'feedback-selected' : ''}
+            aria-pressed={analysis.feedbackRating === 'not-relevant'}
+            disabled={feedbackSaving}
+            onClick={() => onFeedback('not-relevant')}
+          >
+            Not relevant
+          </button>
+        </div>
+        {analysis.calibrationFeedbackCount > 0 && (
+          <small>
+            Local calibration: {analysis.calibrationAdjustment > 0 ? '+' : ''}{analysis.calibrationAdjustment} points from {analysis.calibrationFeedbackCount} similar rating{analysis.calibrationFeedbackCount === 1 ? '' : 's'}.
+          </small>
+        )}
+      </div>
+
       <dl className="nutrition-grid">
         <div><dt>Read</dt><dd>{analysis.estimatedReadPercentage}%</dd></div>
         <div><dt>Frame</dt><dd>{label(analysis.dominantFrame)}</dd></div>
@@ -61,7 +97,7 @@ export function CurrentArticleLab({
         <ul className="reason-breakdown">
           {analysis.reasons.slice(0, 3).map((reason) => (
             <li key={reason.signal}>
-              <div><strong>{reason.label}</strong><span>+{reason.contribution}</span></div>
+              <div><strong>{reason.label}</strong><span>{reason.contribution > 0 ? '+' : ''}{reason.contribution}</span></div>
               <small>{reason.detail}</small>
             </li>
           ))}

@@ -1,5 +1,5 @@
 import overlayStyles from './nudgeOverlay.css?inline'
-import type { NudgeDecision } from '../shared/types'
+import type { FeedbackRating, NudgeDecision } from '../shared/types'
 
 export type NudgeOverlayAction = 'accepted' | 'dismissed'
 
@@ -36,6 +36,7 @@ export function showNudgeOverlay(
   anchor: Element,
   decision: NudgeDecision,
   onAction: (action: NudgeOverlayAction) => void,
+  onFeedback: (rating: FeedbackRating) => void,
 ): void {
   closeNudgeOverlay()
 
@@ -46,6 +47,10 @@ export function showNudgeOverlay(
   const title = document.createElement('h2')
   const body = document.createElement('p')
   const actions = document.createElement('div')
+  const feedback = document.createElement('div')
+  const feedbackLabel = document.createElement('span')
+  const helpfulButton = document.createElement('button')
+  const notRelevantButton = document.createElement('button')
   const explanation = document.createElement('details')
   const explanationSummary = document.createElement('summary')
   const reasonList = document.createElement('ul')
@@ -70,13 +75,30 @@ export function showNudgeOverlay(
     const score = document.createElement('span')
     const detail = document.createElement('small')
     label.textContent = reason.label
-    score.textContent = `+${reason.contribution}`
+    score.textContent = `${reason.contribution > 0 ? '+' : ''}${reason.contribution}`
     detail.textContent = reason.detail
     row.append(label, score)
     item.append(row, detail)
     reasonList.append(item)
   }
   explanation.append(explanationSummary, reasonList)
+  feedback.className = 'nudge-feedback'
+  feedbackLabel.textContent = 'Was this reminder relevant?'
+  helpfulButton.type = 'button'
+  helpfulButton.textContent = 'Helpful'
+  helpfulButton.addEventListener('click', () => {
+    helpfulButton.setAttribute('aria-pressed', 'true')
+    notRelevantButton.setAttribute('aria-pressed', 'false')
+    onFeedback('helpful')
+  })
+  notRelevantButton.type = 'button'
+  notRelevantButton.textContent = 'Not relevant'
+  notRelevantButton.addEventListener('click', () => {
+    helpfulButton.setAttribute('aria-pressed', 'false')
+    notRelevantButton.setAttribute('aria-pressed', 'true')
+    onFeedback('not-relevant')
+  })
+  feedback.append(feedbackLabel, helpfulButton, notRelevantButton)
   actions.className = 'nudge-actions'
 
   finishButton.type = 'button'
@@ -97,7 +119,7 @@ export function showNudgeOverlay(
   })
 
   actions.append(finishButton, shareButton)
-  card.append(title, body, explanation, actions)
+  card.append(title, body, explanation, feedback, actions)
   shadow.append(style, card)
   document.documentElement.append(host)
   activeOverlay = host

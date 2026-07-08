@@ -30,6 +30,9 @@ const EMPTY_DATA: DashboardData = {
   topics: [],
   emotions: [],
   nudgeHistory: [],
+  feedbackRatings: 0,
+  helpfulFeedback: 0,
+  notRelevantFeedback: 0,
 }
 
 const NAV_ITEMS = [

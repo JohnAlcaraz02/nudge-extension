@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { exportLocalData, loadSampleData } from '../storage/dashboardRepository'
 import { clearAllData } from '../storage/profileRepository'
 import { getSettings, saveSettings } from '../storage/settingsRepository'
+import { clearAnalysisFeedback } from '../storage/feedbackRepository'
 
 function readableLabel(value: string): string {
   return value
@@ -119,6 +120,12 @@ export function PrivacySettings({ latestDomain, onDataChanged }: { latestDomain:
     await persist({ ignoredDomains: [...ignoredDomains, latestDomain] })
   }
 
+  const resetCalibration = async () => {
+    await clearAnalysisFeedback()
+    setDataMessage('Local feedback calibration was reset.')
+    await onDataChanged()
+  }
+
   return (
     <section id="privacy" className="dashboard-section privacy-section">
       <div className="section-heading"><div><span>08</span><h2>Privacy Settings</h2></div><p>Control your local data and reminder preferences.</p></div>
@@ -127,6 +134,7 @@ export function PrivacySettings({ latestDomain, onDataChanged }: { latestDomain:
         <div className="setting-row"><div><strong>Disable nudges on this site</strong><span>{latestDomain ? `Most recently viewed: ${latestDomain}` : 'Visit an article first to identify a site.'}</span></div><button className="secondary-button" disabled={!latestDomain || ignoredDomains.includes(latestDomain)} onClick={() => void disableLatestDomain()}>{latestDomain && ignoredDomains.includes(latestDomain) ? 'Disabled' : 'Disable'}</button></div>
         <label className="setting-row"><div><strong>Data retention days</strong><span>Choose how long activity should be retained.</span></div><input type="number" min="1" max="365" value={retention} onChange={(event) => setRetention(Number(event.target.value))} onBlur={() => void persist({ dataRetentionDays: Math.min(365, Math.max(1, retention)) })} /></label>
         <label className="setting-row"><div><strong>Sensitivity level</strong><span>Adjust how readily NUDGE shows a reminder.</span></div><select value={sensitivity} onChange={(event) => { const value = event.target.value as 'low' | 'medium' | 'high'; setSensitivity(value); void persist({ sensitivityLevel: value }) }}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option></select></label>
+        <div className="setting-row"><div><strong>Local feedback calibration</strong><span>Remove Helpful and Not relevant ratings without deleting other history.</span></div><button className="secondary-button" onClick={() => void resetCalibration()}>Reset</button></div>
         <div className="setting-actions data-actions">
           <button className="secondary-button" onClick={() => void loadSampleRecords()}>Load sample data</button>
           <button className="secondary-button" onClick={() => void exportData()}>Export readable report</button>

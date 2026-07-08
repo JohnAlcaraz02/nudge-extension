@@ -2,9 +2,11 @@ import { useCallback, useEffect, useState } from 'react'
 import { DASHBOARD_PATH, EXTENSION_NAME } from '../shared/constants'
 import type {
   BackgroundResponse,
+  BackgroundMessage,
   CurrentPageAnalysis,
   DebugTabStatus,
   ManipulationLensStatus,
+  FeedbackRating,
 } from '../shared/types'
 import {
   getTodayPopupSummary,
@@ -15,7 +17,13 @@ import { CurrentArticleLab } from './CurrentArticleLab'
 import './popup.css'
 
 declare const chrome: {
-  runtime: { lastError?: { message?: string } }
+  runtime: {
+    lastError?: { message?: string }
+    sendMessage(
+      message: BackgroundMessage,
+      callback?: (response?: BackgroundResponse) => void,
+    ): void
+  }
   tabs: {
     query(
       queryInfo: { active: boolean; currentWindow: boolean },
@@ -56,6 +64,7 @@ export function Popup() {
   const [pageAnalysis, setPageAnalysis] = useState<CurrentPageAnalysis | null>(null)
   const [analysisLoading, setAnalysisLoading] = useState(false)
   const [analysisError, setAnalysisError] = useState('')
+  const [feedbackSaving, setFeedbackSaving] = useState(false)
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -131,6 +140,30 @@ export function Popup() {
     }
     requestCurrentAnalysis()
   }, [requestCurrentAnalysis, tabStatus?.isArticle])
+
+  const submitAnalysisFeedback = (rating: FeedbackRating) => {
+    if (!pageAnalysis) return
+    setFeedbackSaving(true)
+    const message: BackgroundMessage = {
+      type: 'RECORD_ANALYSIS_FEEDBACK',
+      payload: {
+        articleSessionId: pageAnalysis.articleSessionId,
+        context: 'article-lab',
+        topic: pageAnalysis.topic,
+        frame: pageAnalysis.dominantFrame,
+        rating,
+        occurredAt: Date.now(),
+      },
+    }
+    chrome.runtime.sendMessage(message, (response) => {
+      setFeedbackSaving(false)
+      if (chrome.runtime.lastError || !response?.ok) {
+        setAnalysisError('Unable to save local feedback.')
+        return
+      }
+      requestCurrentAnalysis()
+    })
+  }
 
   const openDashboard = () => {
     window.open(DASHBOARD_PATH, '_blank', 'noopener,noreferrer')
@@ -234,6 +267,8 @@ export function Popup() {
           loading={analysisLoading}
           error={analysisError}
           onRefresh={requestCurrentAnalysis}
+          onFeedback={submitAnalysisFeedback}
+          feedbackSaving={feedbackSaving}
         />
       )}
 

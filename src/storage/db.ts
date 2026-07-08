@@ -65,12 +65,23 @@ export interface SettingsRecord {
   debugMode: boolean
 }
 
+export interface FeedbackEventRecord {
+  id?: number
+  articleSessionId: string
+  context: 'article-lab' | 'nudge'
+  topic: string
+  frame: string
+  rating: 'helpful' | 'not-relevant'
+  createdAt: number
+}
+
 class NudgeDatabase extends Dexie {
   article_sessions!: EntityTable<ArticleSessionRecord, 'id'>
   content_classifications!: EntityTable<ContentClassificationRecord, 'id'>
   share_events!: EntityTable<ShareEventRecord, 'id'>
   nudge_history!: EntityTable<NudgeHistoryRecord, 'id'>
   settings!: EntityTable<SettingsRecord, 'id'>
+  feedback_events!: EntityTable<FeedbackEventRecord, 'id'>
 
   constructor() {
     super('nudge')
@@ -117,6 +128,16 @@ class NudgeDatabase extends Dexie {
             nudge.followUpReadingSeconds = null
           })
       })
+    this.version(4).stores({
+      article_sessions: '&id, domain, topic, openedAt, createdAt',
+      content_classifications: '++id, articleSessionId, dominantFrame, createdAt',
+      share_events: '++id, articleSessionId, platform, createdAt',
+      nudge_history:
+        '++id, articleSessionId, decisionId, nudgeType, userAction, createdAt',
+      settings: '&id',
+      feedback_events:
+        '++id, articleSessionId, context, topic, frame, rating, createdAt',
+    })
   }
 }
 

@@ -300,6 +300,41 @@ button {
 .risk-summary > div:last-child > strong { font-size: 12px; }
 .risk-summary p { margin: 3px 0 0; color: #707a73; font-size: 9px; }
 
+.feedback-control {
+  padding: 11px 14px;
+  border-bottom: 1px solid #edf0ed;
+  background: #fafcfb;
+}
+
+.feedback-control > div:first-child strong,
+.feedback-control > div:first-child span {
+  display: block;
+}
+
+.feedback-control > div:first-child strong { font-size: 10px; }
+.feedback-control > div:first-child span { margin-top: 2px; color: #748078; font-size: 8px; line-height: 1.35; }
+.feedback-control > div:nth-child(2) { display: flex; gap: 6px; margin-top: 8px; }
+
+.feedback-control button {
+  padding: 5px 8px;
+  border: 1px solid #d5dcd7;
+  border-radius: 999px;
+  color: #4d5a53;
+  background: #fff;
+  font-size: 8px;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.feedback-control button.feedback-selected {
+  border-color: #426451;
+  color: #284837;
+  background: #e7f0ea;
+}
+
+.feedback-control button:disabled { cursor: wait; opacity: .65; }
+.feedback-control > small { display: block; margin-top: 7px; color: #4d6758; font-size: 8px; line-height: 1.35; }
+
 .nutrition-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -525,6 +560,7 @@ button {
 .toggle:focus-visible,
 .lens-button:focus-visible,
 .lab-header button:focus-visible,
+.feedback-control button:focus-visible,
 .dashboard-button:focus-visible {
   outline: 2px solid #2563eb;
   outline-offset: 2px;

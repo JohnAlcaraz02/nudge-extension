@@ -9,6 +9,10 @@ export interface UserBehaviorProfile {
   topicVulnerabilityScore: number
   repeatedPatternScore: number
   currentHourRiskScore: number
+  calibrationAdjustment: number
+  calibrationFeedbackCount: number
+  helpfulFeedbackCount: number
+  notRelevantFeedbackCount: number
 }
 
 function average(values: number[]): number | null {
@@ -23,10 +27,11 @@ export async function buildBehaviorProfile(
   dominantFrame: string,
   currentTime = new Date(),
 ): Promise<UserBehaviorProfile> {
-  const [sessions, shares, classifications] = await Promise.all([
+  const [sessions, shares, classifications, feedback] = await Promise.all([
     db.article_sessions.orderBy('openedAt').reverse().limit(100).toArray(),
     db.share_events.orderBy('createdAt').reverse().limit(100).toArray(),
     db.content_classifications.orderBy('createdAt').reverse().limit(100).toArray(),
+    db.feedback_events.orderBy('createdAt').reverse().limit(100).toArray(),
   ])
   const sessionsById = new Map(sessions.map((session) => [session.id, session]))
   const similarTopicShares = shares.filter(
@@ -47,6 +52,21 @@ export async function buildBehaviorProfile(
   )
   const averageSeconds = average(shares.map((share) => share.secondsBeforeHover))
   const averageReadPercent = average(shares.map((share) => share.readPercentBeforeShare))
+  const relevantFeedback = feedback.filter((item) => {
+    const topicMatches = topic !== 'general' && item.topic === topic
+    const frameMatches = dominantFrame !== 'neutral' && item.frame === dominantFrame
+    return topicMatches || frameMatches
+  })
+  const helpfulFeedbackCount = relevantFeedback.filter(
+    (item) => item.rating === 'helpful',
+  ).length
+  const notRelevantFeedbackCount = relevantFeedback.filter(
+    (item) => item.rating === 'not-relevant',
+  ).length
+  const calibrationAdjustment = Math.max(
+    -15,
+    Math.min(10, helpfulFeedbackCount * 2 - notRelevantFeedbackCount * 4),
+  )
 
   return {
     recentSessionCount: sessions.length,
@@ -67,5 +87,9 @@ export async function buildBehaviorProfile(
       sameHourShares.length === 0
         ? 0
         : Math.round((riskySameHourShares.length / sameHourShares.length) * 100),
+    calibrationAdjustment,
+    calibrationFeedbackCount: relevantFeedback.length,
+    helpfulFeedbackCount,
+    notRelevantFeedbackCount,
   }
 }

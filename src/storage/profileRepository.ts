@@ -104,6 +104,7 @@ export async function clearAllData(): Promise<void> {
       db.content_classifications,
       db.share_events,
       db.nudge_history,
+      db.feedback_events,
       db.settings,
     ],
     async () => {
@@ -112,6 +113,7 @@ export async function clearAllData(): Promise<void> {
         db.content_classifications.clear(),
         db.share_events.clear(),
         db.nudge_history.clear(),
+        db.feedback_events.clear(),
         db.settings.clear(),
       ])
     },
@@ -130,6 +132,7 @@ export async function enforceDataRetention(dataRetentionDays: number): Promise<v
       db.content_classifications,
       db.share_events,
       db.nudge_history,
+      db.feedback_events,
     ],
     async () => {
       await Promise.all([
@@ -137,6 +140,7 @@ export async function enforceDataRetention(dataRetentionDays: number): Promise<v
         db.content_classifications.where('createdAt').below(cutoff).delete(),
         db.share_events.where('createdAt').below(cutoff).delete(),
         db.nudge_history.where('createdAt').below(cutoff).delete(),
+        db.feedback_events.where('createdAt').below(cutoff).delete(),
       ])
     },
   )

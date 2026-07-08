@@ -318,17 +318,34 @@ function initializeArticleTracking(articleText: string): void {
       })
       if (!decision.shouldNudge) return
 
-      showNudgeOverlay(control, decision, (action: NudgeOverlayAction) => {
-        const interaction: BackgroundMessage = {
-          type: action === 'accepted' ? 'NUDGE_ACCEPTED' : 'NUDGE_DISMISSED',
-          payload: {
-            decisionId: decision.decisionId,
-            occurredAt: Date.now(),
-            articleSessionId: message.payload.id,
-          },
-        }
-        safeSendMessage(interaction)
-      })
+      showNudgeOverlay(
+        control,
+        decision,
+        (action: NudgeOverlayAction) => {
+          const interaction: BackgroundMessage = {
+            type: action === 'accepted' ? 'NUDGE_ACCEPTED' : 'NUDGE_DISMISSED',
+            payload: {
+              decisionId: decision.decisionId,
+              occurredAt: Date.now(),
+              articleSessionId: message.payload.id,
+            },
+          }
+          safeSendMessage(interaction)
+        },
+        (rating) => {
+          safeSendMessage({
+            type: 'RECORD_ANALYSIS_FEEDBACK',
+            payload: {
+              articleSessionId: message.payload.id,
+              context: 'nudge',
+              topic: decision.topic,
+              frame: decision.dominantFrame,
+              rating,
+              occurredAt: Date.now(),
+            },
+          })
+        },
+      )
     })
   }
 

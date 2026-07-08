@@ -24,6 +24,17 @@ export function Overview({ data, loading }: { data: DashboardData; loading: bool
           <div><dt>Average depth gained</dt><dd>{loading ? '—' : `+${data.averageReadDepthGain}%`}</dd></div>
         </dl>
       </article>
+      <article className="calibration-card">
+        <div>
+          <span>LOCAL CALIBRATION</span>
+          <strong>{loading ? 'Learning locally…' : `${data.feedbackRatings} relevance rating${data.feedbackRatings === 1 ? '' : 's'}`}</strong>
+          <p>Similar topic and framing scores adjust within a bounded −15 to +10 point range.</p>
+        </div>
+        <dl>
+          <div><dt>Helpful</dt><dd>{loading ? '—' : data.helpfulFeedback}</dd></div>
+          <div><dt>Not relevant</dt><dd>{loading ? '—' : data.notRelevantFeedback}</dd></div>
+        </dl>
+      </article>
     </section>
   )
 }

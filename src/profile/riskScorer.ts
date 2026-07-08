@@ -54,14 +54,18 @@ export function scorePersonalRisk(input: PersonalRiskInput): PersonalRiskResult 
       ? clamp(input.behaviorHistory.currentHourRiskScore)
       : fallbackTimeOfDayRisk(input.currentTime)
 
-  // Formula weights total exactly 100%.
-  const riskScore = Math.round(
+  // Base formula weights total exactly 100%. Local feedback applies a bounded
+  // transparent adjustment after the base score is calculated.
+  const baseRiskScore = Math.round(
     emotionalManipulationScore * 0.25 +
       lowReadingDepthScore * 0.25 +
       sharingSpeedScore * 0.2 +
       topicVulnerabilityScore * 0.15 +
       repeatedPatternScore * 0.1 +
       timeOfDayRiskScore * 0.05,
+  )
+  const riskScore = Math.round(
+    clamp(baseRiskScore + input.behaviorHistory.calibrationAdjustment),
   )
   const riskLevel: RiskLevel = riskScore >= 70 ? 'high' : riskScore >= 40 ? 'medium' : 'low'
   const shouldNudge = riskLevel !== 'low'
@@ -114,9 +118,17 @@ export function scorePersonalRisk(input: PersonalRiskInput): PersonalRiskResult 
       detail: 'Time-of-day pattern from local activity',
     },
   ]
+  if (input.behaviorHistory.calibrationAdjustment !== 0) {
+    allReasons.push({
+      signal: 'local-calibration',
+      label: 'Your local feedback',
+      contribution: input.behaviorHistory.calibrationAdjustment,
+      detail: `${input.behaviorHistory.calibrationFeedbackCount} rating${input.behaviorHistory.calibrationFeedbackCount === 1 ? '' : 's'} on similar topics or framing`,
+    })
+  }
   const reasons = allReasons
-    .filter((reason) => reason.contribution > 0)
-    .sort((left, right) => right.contribution - left.contribution)
+    .filter((reason) => reason.contribution !== 0)
+    .sort((left, right) => Math.abs(right.contribution) - Math.abs(left.contribution))
 
   return { riskScore, riskLevel, shouldNudge, nudgeMessage, reasons }
 }

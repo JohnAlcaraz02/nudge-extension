@@ -33,7 +33,7 @@ button { cursor: pointer; }
 .section-heading h2 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
 .section-heading > p { max-width: 400px; margin: 0; color: #737b83; font-size: 12px; text-align: right; }
 .metric-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-.metric-card, .insight-card, .feature-card, .fingerprint-card, .bar-list, .history-list, .settings-card, .trigger-grid { border: 1px solid #dedfdc; border-radius: 12px; background: #fff; box-shadow: 0 2px 10px rgb(25 30 35 / 3%); }
+.metric-card, .insight-card, .feature-card, .fingerprint-card, .bar-list, .history-list, .settings-card, .trigger-grid, .calibration-card { border: 1px solid #dedfdc; border-radius: 12px; background: #fff; box-shadow: 0 2px 10px rgb(25 30 35 / 3%); }
 .metric-card { padding: 16px; }
 .metric-card > span { display: block; min-height: 30px; color: #747c84; font-size: 11px; }
 .metric-card > strong { display: block; margin-top: 8px; font-size: 27px; letter-spacing: -.04em; }
@@ -45,6 +45,14 @@ button { cursor: pointer; }
 .impact-card dl div { padding: 10px; border-radius: 8px; background: #fff; }
 .impact-card dt { min-height: 26px; color: #748078; font-size: 9px; }
 .impact-card dd { margin: 4px 0 0; color: #284636; font-size: 18px; font-weight: 800; }
+.calibration-card { display: grid; grid-template-columns: 1.5fr 1fr; align-items: center; gap: 30px; margin-top: 10px; padding: 18px 20px; }
+.calibration-card > div > span { color: #6b587d; font-size: 9px; font-weight: 800; letter-spacing: .13em; }
+.calibration-card > div > strong { display: block; margin-top: 5px; font-size: 16px; }
+.calibration-card p { margin: 4px 0 0; color: #74717a; font-size: 10px; }
+.calibration-card dl { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 0; }
+.calibration-card dl div { padding: 9px; border-radius: 8px; background: #f7f4f9; }
+.calibration-card dt { color: #7d7484; font-size: 9px; }
+.calibration-card dd { margin: 3px 0 0; color: #554064; font-size: 18px; font-weight: 800; }
 .fingerprint-card { display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 34px; padding: 28px; }
 .fingerprint-ring { display: grid; width: 150px; height: 150px; place-content: center; border: 15px solid #e4e7e2; border-top-color: #2e4c3d; border-radius: 50%; text-align: center; }
 .fingerprint-ring span { color: #1d242c; font-size: 30px; font-weight: 800; }
@@ -105,5 +113,5 @@ button { cursor: pointer; }
 .secondary-button:disabled { cursor: default; opacity: .5; }
 button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline: 2px solid #245e9b; outline-offset: 2px; }
 @media (max-width: 900px) { .dashboard-sidebar { position: static; width: auto; border-right: 0; border-bottom: 1px solid #dedfdc; } .dashboard-sidebar nav { display: flex; overflow-x: auto; margin-top: 20px; } .dashboard-sidebar > p { display: none; } .dashboard-main { margin-left: 0; padding: 30px 22px 60px; } .metric-grid { grid-template-columns: repeat(2, 1fr); } .demo-experience { grid-template-columns: 1fr; } }
-@media (max-width: 620px) { .page-header, .section-heading { align-items: flex-start; flex-direction: column; } .section-heading > p { text-align: left; } .metric-grid, .trigger-layout, .two-column-cards, .impact-card { grid-template-columns: 1fr; } .fingerprint-card { grid-template-columns: 1fr; } .trigger-grid { grid-template-columns: repeat(2, 1fr); } .bar-row { grid-template-columns: 130px 1fr 40px; } .impact-card dl { grid-template-columns: 1fr; } }
+@media (max-width: 620px) { .page-header, .section-heading { align-items: flex-start; flex-direction: column; } .section-heading > p { text-align: left; } .metric-grid, .trigger-layout, .two-column-cards, .impact-card, .calibration-card { grid-template-columns: 1fr; } .fingerprint-card { grid-template-columns: 1fr; } .trigger-grid { grid-template-columns: repeat(2, 1fr); } .bar-row { grid-template-columns: 130px 1fr 40px; } .impact-card dl { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .switch span { transition: none; } }

@@ -1,4 +1,5 @@
 import type {
+  AnalysisFeedback,
   ArticleSession,
   BackgroundMessage,
   CurrentPageAnalysis,
@@ -22,9 +23,31 @@ import {
   updateAcceptedNudgeOutcome,
 } from '../storage/sessionRepository'
 import { getSettings } from '../storage/settingsRepository'
+import {
+  getAnalysisFeedback,
+  saveAnalysisFeedback,
+} from '../storage/feedbackRepository'
 import { tabSessionManager } from './tabSessionManager'
 
 let retentionCheck: Promise<void> | null = null
+
+function isAnalysisFeedback(value: unknown): value is AnalysisFeedback {
+  if (typeof value !== 'object' || value === null) return false
+  const candidate = value as Partial<AnalysisFeedback>
+  return (
+    typeof candidate.articleSessionId === 'string' &&
+    candidate.articleSessionId.length > 0 &&
+    candidate.articleSessionId.length <= 100 &&
+    (candidate.context === 'article-lab' || candidate.context === 'nudge') &&
+    typeof candidate.topic === 'string' &&
+    candidate.topic.length <= 50 &&
+    typeof candidate.frame === 'string' &&
+    candidate.frame.length <= 50 &&
+    (candidate.rating === 'helpful' || candidate.rating === 'not-relevant') &&
+    typeof candidate.occurredAt === 'number' &&
+    Number.isFinite(candidate.occurredAt)
+  )
+}
 
 async function ensureRetentionPolicy(): Promise<void> {
   if (!retentionCheck) {
@@ -61,6 +84,7 @@ async function calculateNudgeDecision(
     nudgeMessage: assessment.nudgeMessage,
     reasons: assessment.reasons,
     emotionalFramingScore: emotion.score,
+    dominantFrame: emotion.dominantFrame,
     topic: topic.topic,
     topicSensitivityScore: topic.sensitivityScore,
   }
@@ -69,7 +93,10 @@ async function calculateNudgeDecision(
 async function analyzeCurrentPage(session: ArticleSession): Promise<CurrentPageAnalysis> {
   const emotion = classifyEmotion(session.headline, session.articleText)
   const topic = classifyTopic(session.headline, session.articleText)
-  const profile = await buildBehaviorProfile(topic.topic, emotion.dominantFrame)
+  const [profile, feedbackRating] = await Promise.all([
+    buildBehaviorProfile(topic.topic, emotion.dominantFrame),
+    getAnalysisFeedback(session.id, 'article-lab'),
+  ])
   const currentTime = new Date()
   const assess = (activeReadingSeconds: number, estimatedReadPercent: number) =>
     scorePersonalRisk({
@@ -123,6 +150,7 @@ async function analyzeCurrentPage(session: ArticleSession): Promise<CurrentPageA
   ].map(([category, score]) => ({ category: String(category), score: Number(score) }))
 
   return {
+    articleSessionId: session.id,
     analyzedAt: Date.now(),
     riskScore: current.riskScore,
     riskLevel: current.riskLevel,
@@ -160,6 +188,9 @@ async function analyzeCurrentPage(session: ArticleSession): Promise<CurrentPageA
         reduction: Math.max(0, current.riskScore - result.riskScore),
       }
     }),
+    feedbackRating,
+    calibrationAdjustment: profile.calibrationAdjustment,
+    calibrationFeedbackCount: profile.calibrationFeedbackCount,
   }
 }
 
@@ -175,6 +206,7 @@ function isBackgroundMessage(value: unknown): value is BackgroundMessage {
     'NUDGE_DISMISSED',
     'NUDGE_ACCEPTED',
     'ANALYZE_CURRENT_PAGE',
+    'RECORD_ANALYSIS_FEEDBACK',
     'GET_DEBUG_MODE',
   ].includes(String(value.type))
 }
@@ -197,6 +229,14 @@ export async function routeEvent(message: unknown, tabId?: number): Promise<unkn
 
     case 'ANALYZE_CURRENT_PAGE': {
       return { ok: true, analysis: await analyzeCurrentPage(message.payload) }
+    }
+
+    case 'RECORD_ANALYSIS_FEEDBACK': {
+      if (!isAnalysisFeedback(message.payload)) {
+        return { ok: false, error: 'Invalid feedback message' }
+      }
+      await saveAnalysisFeedback(message.payload)
+      return { ok: true }
     }
 
     case 'READING_UPDATED': {
