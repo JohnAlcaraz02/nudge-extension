@@ -109,17 +109,55 @@ export interface ManipulationLensStatus {
   matches: ManipulationLensMatch[]
 }
 
+export interface FramingEvidence {
+  category: string
+  phrase: string
+  count: number
+}
+
+export interface FramingScore {
+  category: string
+  score: number
+}
+
+export interface RiskScenario {
+  id: 'read-more' | 'pause' | 'read-and-pause'
+  label: string
+  detail: string
+  riskScore: number
+  reduction: number
+}
+
+export interface CurrentPageAnalysis {
+  analyzedAt: number
+  riskScore: number
+  riskLevel: 'low' | 'medium' | 'high'
+  estimatedReadPercentage: number
+  activeReadingSeconds: number
+  emotionalFramingScore: number
+  dominantFrame: string
+  topic: string
+  topicSensitivityScore: number
+  confidenceScore: number
+  reasons: RiskContribution[]
+  framingScores: FramingScore[]
+  evidence: FramingEvidence[]
+  scenarios: RiskScenario[]
+}
+
 export type BackgroundMessage =
   | { type: 'ARTICLE_DETECTED'; payload: ArticleSession }
   | { type: 'READING_UPDATED'; payload: ReadingUpdate }
   | ShareHoveredMessage
   | { type: 'NUDGE_DISMISSED'; payload: NudgeInteraction }
   | { type: 'NUDGE_ACCEPTED'; payload: NudgeInteraction }
+  | { type: 'ANALYZE_CURRENT_PAGE'; payload: ArticleSession }
   | { type: 'GET_DEBUG_MODE'; payload: Record<string, never> }
 
 export interface BackgroundResponse {
   ok: boolean
   decision?: NudgeDecision
+  analysis?: CurrentPageAnalysis
   debugMode?: boolean
   error?: string
 }

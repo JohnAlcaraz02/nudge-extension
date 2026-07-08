@@ -1,4 +1,4 @@
-import type { EmotionalClassification } from '../shared/types'
+import type { EmotionalClassification, FramingEvidence } from '../shared/types'
 import { EMOTION_DICTIONARIES, type EmotionCategory } from './dictionaries'
 
 const HEADLINE_MATCH_WEIGHT = 22
@@ -36,6 +36,31 @@ function categoryScore(
   }
 
   return { score: Math.min(100, weightedScore), matches }
+}
+
+export function findFramingEvidence(
+  headline: string,
+  bodyText: string,
+): FramingEvidence[] {
+  const normalizedHeadline = normalize(headline)
+  const normalizedBody = normalize(bodyText)
+  const evidence: FramingEvidence[] = []
+
+  for (const [category, phrases] of Object.entries(EMOTION_DICTIONARIES) as Array<
+    [EmotionCategory, readonly string[]]
+  >) {
+    for (const phrase of phrases) {
+      const count =
+        countPhrase(normalizedHeadline, phrase) + countPhrase(normalizedBody, phrase)
+      if (count > 0) evidence.push({ category, phrase, count })
+    }
+  }
+
+  return evidence.sort((left, right) =>
+    right.count === left.count
+      ? right.phrase.length - left.phrase.length
+      : right.count - left.count,
+  )
 }
 
 export function classifyEmotion(headline: string, bodyText: string): EmotionalClassification {

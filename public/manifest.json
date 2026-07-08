@@ -15,6 +15,15 @@
   "content_scripts": [
     {
       "matches": ["http://*/*", "https://*/*"],
+      "exclude_matches": [
+        "*://*.facebook.com/*",
+        "*://*.messenger.com/*",
+        "*://*.instagram.com/*",
+        "*://web.whatsapp.com/*",
+        "*://*.twitter.com/*",
+        "*://*.x.com/*",
+        "*://*.tiktok.com/*"
+      ],
       "js": ["assets/contentScript.js"],
       "run_at": "document_idle"
     }

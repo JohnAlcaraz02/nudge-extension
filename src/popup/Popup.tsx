@@ -1,11 +1,17 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { DASHBOARD_PATH, EXTENSION_NAME } from '../shared/constants'
-import type { DebugTabStatus, ManipulationLensStatus } from '../shared/types'
+import type {
+  BackgroundResponse,
+  CurrentPageAnalysis,
+  DebugTabStatus,
+  ManipulationLensStatus,
+} from '../shared/types'
 import {
   getTodayPopupSummary,
   type TodayPopupSummary,
 } from '../storage/profileRepository'
 import { getSettings, saveSettings } from '../storage/settingsRepository'
+import { CurrentArticleLab } from './CurrentArticleLab'
 import './popup.css'
 
 declare const chrome: {
@@ -18,7 +24,9 @@ declare const chrome: {
     sendMessage(
       tabId: number,
       message: unknown,
-      callback?: (response?: DebugTabStatus | ManipulationLensStatus) => void,
+      callback?: (
+        response?: DebugTabStatus | ManipulationLensStatus | BackgroundResponse,
+      ) => void,
     ): void
   }
 }
@@ -45,6 +53,9 @@ export function Popup() {
   const [tabStatus, setTabStatus] = useState<DebugTabStatus | null>(null)
   const [lensStatus, setLensStatus] = useState<ManipulationLensStatus | null>(null)
   const [lensMessage, setLensMessage] = useState('')
+  const [pageAnalysis, setPageAnalysis] = useState<CurrentPageAnalysis | null>(null)
+  const [analysisLoading, setAnalysisLoading] = useState(false)
+  const [analysisError, setAnalysisError] = useState('')
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
@@ -87,6 +98,39 @@ export function Popup() {
       return () => window.clearInterval(interval)
     }
   }, [debugMode])
+
+  const requestCurrentAnalysis = useCallback(() => {
+    setAnalysisLoading(true)
+    setAnalysisError('')
+    chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+      if (tab?.id === undefined) {
+        setAnalysisLoading(false)
+        setAnalysisError('Current tab is unavailable.')
+        return
+      }
+      chrome.tabs.sendMessage(tab.id, { type: 'GET_CURRENT_PAGE_ANALYSIS' }, (response) => {
+        setAnalysisLoading(false)
+        if (chrome.runtime.lastError || !response || !('ok' in response)) {
+          setAnalysisError('Refresh the article to analyze it locally.')
+          return
+        }
+        if (!response.ok || !response.analysis) {
+          setAnalysisError(response.error ?? 'Current-page analysis is unavailable.')
+          return
+        }
+        setPageAnalysis(response.analysis)
+      })
+    })
+  }, [])
+
+  useEffect(() => {
+    if (!tabStatus?.isArticle) {
+      setPageAnalysis(null)
+      setAnalysisError('')
+      return
+    }
+    requestCurrentAnalysis()
+  }, [requestCurrentAnalysis, tabStatus?.isArticle])
 
   const openDashboard = () => {
     window.open(DASHBOARD_PATH, '_blank', 'noopener,noreferrer')
@@ -183,6 +227,15 @@ export function Popup() {
           <span>{tabStatus?.domain || 'Open an individual article and refresh the page.'}</span>
         </div>
       </div>
+
+      {tabStatus?.isArticle && (
+        <CurrentArticleLab
+          analysis={pageAnalysis}
+          loading={analysisLoading}
+          error={analysisError}
+          onRefresh={requestCurrentAnalysis}
+        />
+      )}
 
       <section className="lens-card" aria-label="Manipulation Lens">
         <div>

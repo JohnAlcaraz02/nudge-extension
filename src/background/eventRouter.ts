@@ -1,11 +1,12 @@
 import type {
   ArticleSession,
   BackgroundMessage,
+  CurrentPageAnalysis,
   EmotionalClassification,
   NudgeDecision,
   TopicClassification,
 } from '../shared/types'
-import { classifyEmotion } from '../nlp/emotionClassifier'
+import { classifyEmotion, findFramingEvidence } from '../nlp/emotionClassifier'
 import { classifyTopic } from '../nlp/topicClassifier'
 import { buildBehaviorProfile } from '../profile/profileBuilder'
 import { scorePersonalRisk } from '../profile/riskScorer'
@@ -65,6 +66,103 @@ async function calculateNudgeDecision(
   }
 }
 
+async function analyzeCurrentPage(session: ArticleSession): Promise<CurrentPageAnalysis> {
+  const emotion = classifyEmotion(session.headline, session.articleText)
+  const topic = classifyTopic(session.headline, session.articleText)
+  const profile = await buildBehaviorProfile(topic.topic, emotion.dominantFrame)
+  const currentTime = new Date()
+  const assess = (activeReadingSeconds: number, estimatedReadPercent: number) =>
+    scorePersonalRisk({
+      articleClassification: emotion,
+      topic: topic.topic,
+      activeReadingSeconds,
+      estimatedReadPercent,
+      behaviorHistory: profile,
+      currentTime,
+    })
+  const current = assess(
+    session.activeReadingTimeSeconds,
+    session.estimatedReadPercentage,
+  )
+  const targetReadPercentage = Math.min(
+    100,
+    Math.max(50, session.estimatedReadPercentage + 20),
+  )
+  const pauseSeconds = session.activeReadingTimeSeconds + 30
+  const scenarioInputs = [
+    {
+      id: 'read-more' as const,
+      label: `Read to ${targetReadPercentage}%`,
+      detail: 'Changes only the reading-depth signal',
+      activeSeconds: session.activeReadingTimeSeconds,
+      readPercentage: targetReadPercentage,
+    },
+    {
+      id: 'pause' as const,
+      label: 'Pause for 30 seconds',
+      detail: 'Changes only the decision-speed signal',
+      activeSeconds: pauseSeconds,
+      readPercentage: session.estimatedReadPercentage,
+    },
+    {
+      id: 'read-and-pause' as const,
+      label: 'Read more and pause',
+      detail: 'Changes reading depth and decision speed',
+      activeSeconds: pauseSeconds,
+      readPercentage: targetReadPercentage,
+    },
+  ]
+  const framingScores = [
+    ['fear', emotion.fearScore],
+    ['outrage', emotion.outrageScore],
+    ['urgency', emotion.urgencyScore],
+    ['authority', emotion.authorityScore],
+    ['scarcity', emotion.scarcityScore],
+    ['us-vs-them', emotion.usVsThemScore],
+    ['clickbait', emotion.clickbaitScore],
+  ].map(([category, score]) => ({ category: String(category), score: Number(score) }))
+
+  return {
+    analyzedAt: Date.now(),
+    riskScore: current.riskScore,
+    riskLevel: current.riskLevel,
+    estimatedReadPercentage: session.estimatedReadPercentage,
+    activeReadingSeconds: session.activeReadingTimeSeconds,
+    emotionalFramingScore: emotion.score,
+    dominantFrame: emotion.dominantFrame,
+    topic: topic.topic,
+    topicSensitivityScore: topic.sensitivityScore,
+    confidenceScore: emotion.confidenceScore,
+    reasons: current.reasons.map((reason) => {
+      if (reason.signal === 'reading-depth') {
+        return {
+          ...reason,
+          detail: `${Math.round(session.estimatedReadPercentage)}% currently read`,
+        }
+      }
+      if (reason.signal === 'share-speed') {
+        return {
+          ...reason,
+          detail: `${Math.round(session.activeReadingTimeSeconds)} seconds of active reading so far`,
+        }
+      }
+      return reason
+    }),
+    framingScores: framingScores.sort((left, right) => right.score - left.score),
+    evidence: findFramingEvidence(session.headline, session.articleText),
+    scenarios: scenarioInputs.map((scenario) => {
+      const result = assess(scenario.activeSeconds, scenario.readPercentage)
+      return {
+        id: scenario.id,
+        label: scenario.label,
+        detail: scenario.detail,
+        riskScore: result.riskScore,
+        reduction: Math.max(0, current.riskScore - result.riskScore),
+      }
+    }),
+  }
+}
+
 function isBackgroundMessage(value: unknown): value is BackgroundMessage {
   if (typeof value !== 'object' || value === null || !('type' in value) || !('payload' in value)) {
     return false
@@ -76,6 +174,7 @@ function isBackgroundMessage(value: unknown): value is BackgroundMessage {
     'SHARE_HOVERED',
     'NUDGE_DISMISSED',
     'NUDGE_ACCEPTED',
+    'ANALYZE_CURRENT_PAGE',
     'GET_DEBUG_MODE',
   ].includes(String(value.type))
 }
@@ -94,6 +193,10 @@ export async function routeEvent(message: unknown, tabId?: number): Promise<unkn
       const session = tabSessionManager.update(tabId, message.payload)
       await saveArticleSession(toArticleSessionRecord(session))
       return { ok: true }
+    }
+
+    case 'ANALYZE_CURRENT_PAGE': {
+      return { ok: true, analysis: await analyzeCurrentPage(message.payload) }
     }
 
     case 'READING_UPDATED': {

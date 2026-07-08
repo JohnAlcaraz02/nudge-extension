@@ -33,15 +33,16 @@ declare const chrome: {
         callback: (
           message: unknown,
           sender: unknown,
-          sendResponse: (response: DebugTabStatus | ManipulationLensStatus) => void,
-        ) => void,
+          sendResponse: (
+            response: DebugTabStatus | ManipulationLensStatus | BackgroundResponse,
+          ) => void,
+        ) => boolean | void,
       ): void
     }
   }
 }
 
 const CONTENT_SCRIPT_MARKER = 'data-nudge-content-script'
-const ARTICLE_MINIMUM_WORDS = 250
 const WORDS_PER_MINUTE = 200
 const SHARE_TEXT_PATTERN = /\b(share|post|send|tweet|repost)\b/i
 const SHARE_HREF_PATTERNS = [
@@ -107,7 +108,12 @@ function getMetaContent(selector: string): string {
 /** Use multiple weak signals because publisher markup varies substantially. */
 function isProbablyArticle(articleText: string): boolean {
   const contentRoot = findArticleContentRoot()
-  const hasArticleElement = contentRoot?.matches('article') === true
+  const hasSemanticArticleRoot =
+    contentRoot?.matches('article:not([role="listitem"])') === true
+  const hasExplicitArticleBody =
+    contentRoot?.matches(
+      '[itemprop="articleBody"], .entry-content, .post-content, .article-content, .elementor-widget-theme-post-content',
+    ) === true
   const hasArticleSchema = Array.from(
     document.querySelectorAll<HTMLScriptElement>('script[type="application/ld+json"]'),
   ).some((script) => /"@type"\s*:\s*"(?:News)?Article"/i.test(script.textContent ?? ''))
@@ -116,12 +122,42 @@ function isProbablyArticle(articleText: string): boolean {
     document.querySelector('[itemtype*="schema.org/Article"]') !== null ||
     hasArticleSchema
   const hasHeadline = document.querySelector('h1') !== null
+  const hasPublicationDate =
+    document.querySelector(
+      'meta[property="article:published_time"], meta[name="date"], time[datetime]',
+    ) !== null
+  const hasAuthor =
+    document.querySelector(
+      'meta[name="author"], [rel="author"], [itemprop="author"], [class*="author"]',
+    ) !== null
+  const paragraphCount = contentRoot
+    ? Array.from(contentRoot.querySelectorAll('p')).filter(
+        (paragraph) =>
+          !paragraph.closest(
+            'nav, aside, footer, form, [role="navigation"], [aria-hidden="true"]',
+          ),
+      ).length
+    : 0
   const wordCount = countWords(articleText)
+  const isInteractiveApplication =
+    !declaresArticle &&
+    !hasExplicitArticleBody &&
+    !hasSemanticArticleRoot &&
+    document.querySelector(
+      '[role="application"], [role="feed"], [contenteditable="true"]',
+    ) !== null
+
+  if (isInteractiveApplication) return false
 
   return (
-    (declaresArticle && wordCount >= 100) ||
-    (hasArticleElement && wordCount >= 150) ||
-    (hasHeadline && wordCount >= ARTICLE_MINIMUM_WORDS)
+    (declaresArticle && hasHeadline && wordCount >= 80) ||
+    (hasExplicitArticleBody && hasHeadline && paragraphCount >= 2 && wordCount >= 120) ||
+    (hasSemanticArticleRoot && hasHeadline && paragraphCount >= 3 && wordCount >= 150) ||
+    (hasHeadline &&
+      hasPublicationDate &&
+      hasAuthor &&
+      paragraphCount >= 3 &&
+      wordCount >= 250)
   )
 }
 
@@ -322,6 +358,21 @@ function initialize(): void {
 
 chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
   if (typeof message === 'object' && message !== null && 'type' in message) {
+    if (message.type === 'GET_CURRENT_PAGE_ANALYSIS') {
+      const snapshot = currentSessionSnapshot?.()
+      if (!snapshot) {
+        sendResponse({ ok: false, error: 'No article detected on this page.' })
+        return
+      }
+      safeSendMessage(
+        { type: 'ANALYZE_CURRENT_PAGE', payload: snapshot },
+        (response) =>
+          sendResponse(
+            response ?? { ok: false, error: 'Current-page analysis is unavailable.' },
+          ),
+      )
+      return true
+    }
     if (message.type === 'SET_DEBUG_MODE' && 'payload' in message) {
       const payload = message.payload
       if (typeof payload === 'object' && payload !== null && 'enabled' in payload) {
@@ -340,10 +391,15 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
       })
     }
     if (message.type === 'GET_MANIPULATION_LENS_STATUS') {
-      sendResponse(getManipulationLensStatus())
+      const status = getManipulationLensStatus()
+      sendResponse({ ...status, available: Boolean(currentSessionSnapshot) && status.available })
     }
     if (message.type === 'TOGGLE_MANIPULATION_LENS') {
-      sendResponse(toggleManipulationLens())
+      if (!currentSessionSnapshot) {
+        sendResponse({ available: false, enabled: false, totalMatches: 0, matches: [] })
+      } else {
+        sendResponse(toggleManipulationLens())
+      }
     }
   }
 })

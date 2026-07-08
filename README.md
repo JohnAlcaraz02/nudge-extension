@@ -6,6 +6,164 @@ NUDGE is a local-first Chrome extension that helps you reflect before sharing em
 
 NUDGE does not determine whether an article is true or false. It never blocks sharing, and it does not send article text or browsing activity to a server.
 
+## Complete feature overview
+
+### Local article understanding
+
+- Detects individual articles using Open Graph metadata, `NewsArticle`/`Article` structured data, headlines, semantic markup, and substantive paragraph length.
+- Recognizes common publisher and CMS article-body containers, including `article`, `main`, `articleBody`, entry-content, post-content, article-content, and Elementor post-content layouts.
+- Avoids mistaking navigation, sidebars, footers, forms, and related-story cards for the primary article body.
+- Does not classify generic social feeds or application shells from headline and page-length signals alone.
+- Does not inject the content script on Facebook, Messenger, Instagram, WhatsApp Web, X/Twitter, or TikTok.
+- Extracts only the text required for classification and processes it inside the extension.
+- Uses deterministic, packaged phrase dictionaries with no downloaded model or remote inference service.
+
+### Reading-behavior signals
+
+- Records when a detected article session begins.
+- Counts active reading time only while the tab is visible and the window is focused.
+- Tracks maximum scroll depth.
+- Estimates read percentage conservatively from both active time and scroll progress.
+- Sends periodic local updates that survive Manifest V3 service-worker suspension.
+- Stops treating backgrounded or unfocused time as active reading.
+
+### Share-intent detection
+
+- Recognizes share controls from visible text, accessible labels, and known share-link patterns.
+- Supports generic controls and Facebook, X/Twitter, WhatsApp, and Messenger share links.
+- Detects pointer hover and keyboard focus without intercepting or cancelling the control.
+- Distinguishes share intent from a confirmed published post.
+- Identifies fast share intent when a recognized control is reached within 30 seconds.
+
+### Local emotional-framing classifier
+
+- Scores fear, outrage, urgency, authority, scarcity, us-versus-them, and clickbait framing.
+- Weights headline matches more heavily than body matches.
+- Returns a dominant frame, category scores, matched signals, and a confidence score.
+- Exposes the exact packaged phrases that contributed to the analysis.
+- Treats framing as a writing pattern, never as proof that content is false or malicious.
+
+### Local topic classifier
+
+- Classifies politics, health, finance, conflict, identity, or general content.
+- Returns a topic-sensitivity score, match count, and confidence score.
+- Uses the result only as behavioral context for reflection and personalization.
+
+### Explainable personal risk scoring
+
+- Combines emotional framing, unread depth, decision speed, topic vulnerability, repeated behavior, and time-of-day patterns.
+- Produces a 0–100 score with low, medium, or high risk levels.
+- Returns structured, weighted score contributions instead of a black-box result.
+- Generates reflective messages from the user's own locally stored patterns.
+- Supports low, medium, and high nudge-sensitivity thresholds.
+
+### Current Article Lab
+
+- Creates an on-demand content nutrition label when the popup opens on a detected article.
+- Shows the current “if shared now” behavioral risk score without presenting it as a credibility score.
+- Displays current read percentage, dominant frame, and topic.
+- Shows the three largest weighted score contributors with human-readable explanations.
+- Displays a framing-intensity mix and exact matched phrase chips.
+- Provides a manual refresh to recompute the label from the latest reading state.
+- Does not create a share-intent event or persist article text when analysis is requested.
+
+### “What if?” decision simulator
+
+- Recomputes the production risk scorer using transparent counterfactual inputs.
+- Previews the score after reading further.
+- Previews the score after pausing for 30 seconds.
+- Previews the combined effect of reading further and pausing.
+- Shows the projected score and reduction for each scenario.
+- Changes only user-controlled behavioral inputs; it does not rewrite or judge the article.
+
+### Manipulation Lens
+
+- Highlights matched framing phrases directly inside the current article.
+- Uses category-specific colors and an on-page count legend.
+- Is activated explicitly from the popup and can be turned off immediately.
+- Restores the original text nodes when disabled.
+- Caps highlighting at 200 matches to avoid excessive page mutation.
+- Uses isolated extension UI for the legend and avoids modifying interactive page controls.
+
+### Non-blocking nudge overlay
+
+- Appears beside a recognized share control only when the configured threshold is reached.
+- Shows a personalized reflective message rather than a warning that the article is fake.
+- Includes an expandable **Why am I seeing this?** breakdown with the top weighted reasons.
+- Offers **Finish article first** and **Share anyway** actions.
+- Never cancels clicks, navigation, copying, reading, or sharing.
+- Is dismissible with its buttons or the `Escape` key and closes safely on scroll or resize.
+- Uses Shadow DOM to isolate styles from the host page.
+
+### Nudge-effect measurement
+
+- Records accepted and dismissed reminders locally.
+- Captures reading time and depth when **Finish article first** is selected.
+- Measures later increases in reading time and depth without relying on service-worker memory.
+- Counts a continued-reading outcome after at least 15 additional seconds or 5% additional depth.
+- Reports accepted nudges, continued-reading outcomes, extra reading time, and average depth gained.
+- Describes these as observed outcomes rather than claiming that NUDGE caused them.
+
+### Popup
+
+- Shows today's articles viewed, average read depth, and fast share intents.
+- Shows the most common emotional frame and top sensitive topic for the day.
+- Reports whether the current tab was recognized as an article.
+- Hosts the Current Article Lab, “What if?” simulator, and Manipulation Lens control.
+- Provides nudge and debug-mode switches.
+- Opens the full local dashboard.
+
+### Dashboard and personal insights
+
+- Provides overview metrics for articles, share intents, reading depth, and sharing speed.
+- Reports aggregate nudge-effect outcomes.
+- Builds a personal vulnerability fingerprint from local behavioral patterns.
+- Compares topic-specific article counts, share counts, and average sharing speed.
+- Shows emotional-trigger frequency and average intensity by category.
+- Summarizes reading-depth and time-of-day sharing patterns.
+- Lists recent nudge messages, responses, and measured follow-up depth.
+- Visibly labels guided-demo records.
+
+### Guided demo
+
+- Loads a deterministic local sample dataset for immediate judging and product demonstrations.
+- Demonstrates topic vulnerability, emotional framing, rapid sharing, nudge history, and continued-reading outcomes.
+- Uses fixed `demo:` identifiers and the `demo.local` domain.
+- Refreshes existing demo records instead of creating duplicates.
+- Preserves real local activity while clearly indicating that demo records are included.
+
+### Privacy and user controls
+
+- Runs classification, scoring, personalization, export, and reporting entirely on-device.
+- Stores event history and derived results in IndexedDB through Dexie.
+- Stores only lightweight settings in `chrome.storage.local`.
+- Does not persist article text, headlines, page titles, or full URLs.
+- Uses random article-session identifiers and retains only domain, topic, timing, depth, and derived measurements needed by the product.
+- Supports configurable retention from 1 to 365 days and automatically removes expired records.
+- Allows nudges to be disabled globally or for the most recently viewed domain.
+- Exports a human-readable local report only after an explicit user action.
+- Deletes event history and settings locally on request.
+- Includes IndexedDB schema versions and a migration that removes legacy URL and title fields.
+- Contains no backend, accounts, authentication, synchronization, telemetry, remote fonts, or remote executable code.
+
+### Accessibility and host-page safety
+
+- Keeps nudges dismissible, keyboard operable, and non-modal.
+- Provides visible focus indicators and semantic controls.
+- Respects reduced-motion preferences.
+- Avoids focus trapping, blocking dialogs, forced delays, and click interception.
+- Isolates injected UI styling to reduce collisions with publisher pages.
+
+### Extension engineering and diagnostics
+
+- Uses Chrome Extension Manifest V3 with a suspendable background service worker.
+- Uses typed runtime-message contracts between the content script, service worker, popup, and dashboard.
+- Handles stale content scripts and failed Chrome message channels without breaking the page.
+- Includes optional debug status for detection, reading time, scroll depth, and read estimate.
+- Logs article, scroll, share-control, and score diagnostics only when debug mode is enabled.
+- Builds the manifest content script separately as a self-contained classic IIFE.
+- Fails the production build if ES-module syntax is accidentally emitted into the manifest content script.
+
 ## 1. Install the project
 
 Requirements:
@@ -63,6 +221,10 @@ NUDGE considers several local signals:
 - Article metadata
 - Presence of a headline
 - Amount of paragraph text
+- Common CMS article-body containers
+- `Article` or `NewsArticle` JSON-LD
+
+NUDGE intentionally requires strong publication evidence. A generic page with an `<h1>` and a large amount of interface or feed text is not enough to qualify as an article.
 
 When a page is probably an article, NUDGE extracts the following in memory:
 
@@ -180,6 +342,14 @@ From the popup you can:
 - Open the full dashboard
 - Turn on the Manipulation Lens for the current article
 
+### Current Article Lab
+
+When the popup is opened on a detected article, NUDGE creates a temporary, on-device content nutrition label. It shows current reading progress, framing mix, sensitive-topic classification, matched dictionary phrases, and the largest weighted contributors to the sharing-pattern risk score.
+
+The **What if?** section recomputes the same scorer with isolated counterfactual inputs such as reading further, pausing for 30 seconds, or doing both. These previews explain which user-controlled behaviors can change the score. They do not predict whether an article is true, credible, or safe.
+
+Current-page analysis is requested explicitly by opening the popup. Article text is passed only through internal extension messaging, processed in memory, and not added to IndexedDB by the analysis request.
+
 The **Manipulation Lens** highlights locally matched fear, outrage, urgency, authority, scarcity, divisive, and clickbait phrases directly in the article. It is user-initiated, reversible, capped at 200 highlights, and describes framing signals rather than making a truth judgment.
 
 Turning nudges off suppresses the overlay. Local reading and share-intent analysis can still be recorded for your dashboard.
@@ -198,6 +368,15 @@ The dashboard contains:
 6. Sharing Speed
 7. Nudge History
 8. Privacy Settings
+
+The overview also reports:
+
+- Accepted nudges
+- Continued-reading outcomes
+- Additional reading time after accepted nudges
+- Average reading-depth gain
+
+Nudge history labels demo entries and shows measured depth gained after accepted reminders when follow-up data exists.
 
 Dashboard insights become more useful after you have read several detected articles and hovered over share controls.
 
@@ -279,6 +458,19 @@ Settings are stored in `chrome.storage.local`. Event history and derived classif
 - Detected share intent does not always require a nudge; the risk score must reach the selected threshold.
 - Use Debug mode to inspect the risk score result.
 
+### The Current Article Lab does not appear
+
+- Confirm the popup says **Article detected**.
+- Refresh the article after reloading or rebuilding the extension.
+- The lab appears only on detected individual article pages.
+- Click **Refresh** inside the lab to recompute it from the latest reading state.
+
+### Reveal framing finds no matches
+
+- The Lens only highlights phrases contained in the packaged local dictionaries.
+- A detected article can legitimately contain no matching framing phrases.
+- Try an article containing terms such as `urgent`, `warning`, `crisis`, `experts say`, or `shocking` when demonstrating the feature.
+
 ### The dashboard has limited insights
 
 The dashboard only uses locally recorded activity. Read several individual articles and interact with share controls to build a useful history.
@@ -289,13 +481,16 @@ The dashboard only uses locally recorded activity. Read several individual artic
 public/
   manifest.json
   icons/
+scripts/
+  verify-build.mjs # Rejects module syntax in the built content script
 src/
   background/   # MV3 service worker and message routing
-  content/      # Article tracking and nudge overlay
+  content/      # Article extraction, tracking, Lens, and nudge overlay
   dashboard/    # React dashboard
   nlp/          # Local dictionaries and classifiers
   popup/        # React popup
   profile/      # Personal behavior profile and risk scoring
   shared/       # Shared TypeScript contracts
   storage/      # Dexie and settings repositories
+vite.content.config.ts # Separate classic-script content build
 ```
